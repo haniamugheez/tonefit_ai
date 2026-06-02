@@ -1,0 +1,119 @@
+# from pydantic import BaseModel, EmailStr , validator
+
+# class UserRegister(BaseModel):
+#     first_name: str
+#     last_name: str
+#     phone_number: str
+#     email: EmailStr
+#     password: str
+#     confirm_password: str
+
+#     @validator('confirm_password')
+#     def passwords_match(cls, v, values):
+#         if 'password' in values and v != values['password']:
+#             raise ValueError('Passwords do not match!')
+#         return v
+
+# class UserLogin(BaseModel):
+#     email: EmailStr
+#     password: str
+
+# class UserOut(BaseModel): 
+#     id: int
+#     first_name: str
+#     last_name: str
+#     phone_number: str
+#     email: EmailStr
+#     class Config:
+#         from_attributes = True
+
+# class Token(BaseModel):
+#     access_token: str
+#     token_type: str
+
+# ----------------- FINAL SCHEMAS LOGIC -----------------
+
+from pydantic import BaseModel, EmailStr, validator
+from typing import Optional
+from datetime import datetime
+
+# 1. Registration Model (Includes password matching validation)
+class UserRegister(BaseModel):
+    first_name: str
+    last_name: str
+    phone_number: str
+    email: EmailStr
+    password: str
+    confirm_password: str
+
+    @validator('confirm_password')
+    def passwords_match(cls, v, values):
+        if 'password' in values and v != values['password']:
+            raise ValueError('Passwords do not match!')
+        return v
+
+# 2. Login Model
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str
+
+# 3. User Output Model (Profile aur API response ke liye)
+class UserOut(BaseModel): 
+    id: int
+    first_name: str
+    last_name: str
+    phone_number: str
+    email: EmailStr
+    is_active: bool
+    is_deleted: bool  # Soft delete status check karne ke liye
+    profile_image: Optional[str] = None 
+    
+    class Config:
+        from_attributes = True
+
+# 4. Token Model (Authentication ke liye)
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
+# 5. OTP Verification Model (Registration ke baad active karne ke liye)
+class VerifyOTP(BaseModel):
+    phone_number: str
+    otp_code: str
+
+# 6. Change Password Model (Jab user Login ho aur purana password badalna chahay)
+class PasswordReset(BaseModel):
+    new_password: str
+    confirm_password: str
+
+    @validator('confirm_password')
+    def passwords_match(cls, v, values):
+        if 'new_password' in values and v != values['new_password']:
+            raise ValueError('Passwords do not match!')
+        return v
+
+# 7. Forget Password Request (Step 1: Sirf email mangne ke liye)
+class ForgotPassword(BaseModel):
+    email: EmailStr
+
+# 8. Reset Password Confirm (Step 2: OTP aur Naya Password verify karne ke liye)
+class ResetPassword(BaseModel):
+    email: EmailStr
+    otp_code: str
+    new_password: str
+    confirm_password: str
+
+    @validator('confirm_password')
+    def passwords_match(cls, v, values):
+        if 'new_password' in values and v != values['new_password']:
+            raise ValueError('Passwords do not match!')
+        return v
+
+class SkinToneResponse(BaseModel):
+    id: int
+    detected_tone: str
+    hex_code: str
+    
+    class Config:
+        #orm_mode = True
+       from_attributes = True
