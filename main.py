@@ -1,4 +1,4 @@
-﻿# from fastapi import FastAPI, Depends, HTTPException
+# from fastapi import FastAPI, Depends, HTTPException
 # from sqlalchemy.orm import Session
 # from database import get_db, Base, engine
 # from schemas import UserRegister, UserLogin, Token
@@ -126,7 +126,6 @@ from Authentication.auth import create_access_token, get_current_user, authentic
 from Skintone_analysis_recommendation.skintone import router as skin_router
 
 # --- 1. DATABASE INITIALIZATION ---
-# Ye line ensure karti hai ke tables create ho jayein (Users aur Skin Analysis dono)
 models.Base.metadata.create_all(bind=engine)
 
 # --- 2. APP INITIALIZATION ---
@@ -139,7 +138,6 @@ app = FastAPI(
 )  
 
 # --- 3. STATIC FILES & DIRECTORY SETUP ---
-# folders create karna taake image upload crash na ho
 REQUIRED_FOLDERS = ["static/profile_pics", "static/skin_data"]
 for folder in REQUIRED_FOLDERS:
     if not os.path.exists(folder):
@@ -147,11 +145,8 @@ for folder in REQUIRED_FOLDERS:
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-
 # --- 4. ROUTER REGISTRATION ---
-# Skin tone analysis ke endpoints ab yahan register ho gaye hain
 app.include_router(skin_router)
-
 
 # --- 5. AUTHENTICATION & REGISTRATION ENDPOINTS ---
 
@@ -185,7 +180,6 @@ def login_user(user: schemas.UserLogin, db: Session = Depends(get_db)):
     
     access_token = create_access_token(data={"sub": db_user.email})
     return {"access_token": access_token, "token_type": "bearer"}
-
 
 # --- 6. PROFILE MANAGEMENT ENDPOINTS ---
 
@@ -227,16 +221,13 @@ def reset_password(payload: schemas.ResetPassword, db: Session = Depends(get_db)
         raise HTTPException(status_code=400, detail="Invalid OTP or Email")
     return {"message": "Password reset successfully"}
 
-
 # --- 7. RECOMMENDATION ENDPOINT ---
-# Isko aap alag router mein bhi rakh sakti hain, filhal workflow ke liye yahan hai
 @app.get("/recommendations", tags=["Core Features"])
 async def get_dresses(
     category: str, 
     db: Session = Depends(get_db), 
     current_user: models.User = Depends(get_current_user)
 ):
-    # User ka latest skin tone fetch karein
     latest_analysis = db.query(models.SkinToneAnalysis).filter(
         models.SkinToneAnalysis.user_id == current_user.id
     ).order_by(models.SkinToneAnalysis.created_at.desc()).first()
@@ -244,20 +235,16 @@ async def get_dresses(
     if not latest_analysis:
         raise HTTPException(status_code=400, detail="Pehle skin tone analysis karein (Camera screen)")
 
-    # Recommendation logic (Example mapping)
     tone = latest_analysis.detected_tone
-    # Yahan aap apna database search logic dalen gi (Search from Dresses/Products table)
     
     return {
         "user": f"{current_user.first_name} {current_user.last_name}",
         "detected_tone": tone,
         "selected_category": category,
-        "recommendations": [] # List of dresses from DB
+        "recommendations": [] 
     }
 
-
 # --- 8. BASE ENDPOINT ---
-
 @app.get("/", tags=["General"])
 def home():
     return {"message": "Welcome to ToneFit AI API", "status": "Active"}
