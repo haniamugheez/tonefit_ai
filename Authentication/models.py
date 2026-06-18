@@ -61,6 +61,56 @@ class Product(Base):
     image_url = Column(String(255))
     suitable_tone = Column(String(50)) # Fair, Medium, Deep
 
+    variants = relationship("ProductVariant", back_populates="product", cascade="all, delete-orphan")
+
+class ProductVariant(Base):
+    __tablename__ = "product_variants"
+
+    id = Column(Integer, primary_key=True, index=True)
+    
+    # ForeignKey jo bataye gi ke yeh size kis product ka hai
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"))
+    
+    size = Column(String(10), nullable=False)  # S, M, L, XL
+    stock = Column(Integer, default=0)         # Us size ka kitna stock para hai
+    price = Column(Float, nullable=False)      # Agar different sizes ki price different ho (e.g. XL thoda mehanga ho)
+
+    # Back relationship to Product
+    product = relationship("Product", back_populates="variants")
+
+class Cart(Base):
+    __tablename__ = "cart"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"))
+    size = Column(String(10), nullable=False)
+    quantity = Column(Integer, default=1)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    # Relationships
+    user = relationship("User")
+    product = relationship("Product")
+
+class Order(Base):
+    __tablename__ = "orders"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+    delivery_address = Column(String(255), nullable=False)
+    payment_method = Column(String(50), nullable=False)
+    status = Column(String(50), default="Pending")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class OrderItems(Base):
+    __tablename__ = "order_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    order_id = Column(Integer, ForeignKey("orders.id", ondelete="CASCADE"))
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"))
+    size = Column(String(10), nullable=False)
+    quantity = Column(Integer, nullable=False)
+
 class TryOnHistory(Base):
     __tablename__ = "tryon_history"
     id = Column(Integer, primary_key=True, index=True)
