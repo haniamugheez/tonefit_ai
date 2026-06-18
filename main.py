@@ -1,4 +1,4 @@
-# from fastapi import FastAPI, Depends, HTTPException
+﻿# from fastapi import FastAPI, Depends, HTTPException
 # from sqlalchemy.orm import Session
 # from database import get_db, Base, engine
 # from schemas import UserRegister, UserLogin, Token
@@ -123,7 +123,7 @@ import Authentication.models as models
 import Authentication.schemas as schemas
 from Authentication import crud
 from Authentication.auth import create_access_token, get_current_user, authenticate_user
-from Skintone_analysis.skintone import router as skin_router
+from Skintone_analysis_recommendation.skintone import router as skin_router
 
 # --- 1. DATABASE INITIALIZATION ---
 # Ye line ensure karti hai ke tables create ho jayein (Users aur Skin Analysis dono)
