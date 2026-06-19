@@ -53,24 +53,13 @@ class Product(Base):
     
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(100))
-    category = Column(String(50))
-    color_hex = Column(String(10))
     image_url = Column(String(255))
-    suitable_tone = Column(String(50))
+    sub_category = Column(String(100), nullable=True)
+    main_category = Column(String(100), nullable=True) # maps to your main_category column in workbench
+    brand_name = Column(String(100), nullable=True)
+    price = Column(Float, nullable=False, default=0.0)
 
-    variants = relationship("ProductVariant", back_populates="product", cascade="all, delete-orphan")
 
-
-class ProductVariant(Base):
-    __tablename__ = "product_variants"
-
-    id = Column(Integer, primary_key=True, index=True)
-    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"))
-    size = Column(String(10), nullable=False)
-    stock = Column(Integer, default=0)
-    price = Column(Float, nullable=False)
-
-    product = relationship("Product", back_populates="variants")
 
 
 class Cart(Base):
@@ -104,9 +93,17 @@ class OrderItems(Base):
     id = Column(Integer, primary_key=True, index=True)
     order_id = Column(Integer, ForeignKey("orders.id", ondelete="CASCADE"))
     product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"))
+    quantity = Column(Integer, nullable=False, default=1)
     size = Column(String(10), nullable=False)
-    quantity = Column(Integer, nullable=False)
+    # Snapshot columns at the time of purchase
+    main_category = Column(String(100), nullable=True)
+    sub_category = Column(String(100), nullable=True)
+    brand_name = Column(String(100), nullable=True)
+    price = Column(Float, nullable=False)
+    
 
+    order = relationship("Order", back_populates="items")
+    product = relationship("Product")
 
 class TryOnHistory(Base):
     __tablename__ = "tryon_history"

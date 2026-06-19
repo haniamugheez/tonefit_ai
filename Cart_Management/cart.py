@@ -9,21 +9,18 @@ router = APIRouter(prefix="/cart", tags=["Cart Management"])
 
 class CartItemCreate(BaseModel):
     product_id: int
-    size: str
+    size: str  # Kept for AR virtual try-on adjustment on frontend
     quantity: int
 
 @router.post("/add")
 async def add_to_cart(item: CartItemCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    # 1. Check if the product variant (size) and stock are available
-    variant = db.query(models.ProductVariant).filter(
-        models.ProductVariant.product_id == item.product_id,
-        models.ProductVariant.size == item.size
-    ).first()
-    
-    if not variant or variant.stock < item.quantity:
-        raise HTTPException(status_code=400, detail="Required size or stock not available.")
+    # 1. 🔥 Product exists check (Variant check removed!)
+    # Hum bas yeh check karenge ke jo product user add kar raha hai, kya woh products table mein maujood hai ya nahi.
+    product = db.query(models.Product).filter(models.Product.id == item.product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found in our catalog.")
 
-    # 2. Check if the user has already added this item to the cart; if so, increase the quantity
+    # 2. Check if the user has already added this specific product with the same size to the cart
     existing_item = db.query(models.Cart).filter(
         models.Cart.user_id == current_user.id,
         models.Cart.product_id == item.product_id,
@@ -31,13 +28,14 @@ async def add_to_cart(item: CartItemCreate, db: Session = Depends(get_db), curre
     ).first()
 
     if existing_item:
+        # If already in cart, simply increment the quantity
         existing_item.quantity += item.quantity
     else:
-        # Add a new item to the cart
+        # Add a new line item to the cart table with the user's selected size
         new_cart_item = models.Cart(
             user_id=current_user.id,
             product_id=item.product_id,
-            size=item.size,
+            size=item.size,  # Passed to track sizing requirements for AR rendering
             quantity=item.quantity
         )
         db.add(new_cart_item)

@@ -42,7 +42,7 @@ def detect_skin_tone_logic(image_path):
 async def analyze_skin(
     file: UploadFile = File(...), 
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user) # Security: Login lazmi hai
+    current_user: models.User = Depends(get_current_user)
 ):
     # 1. Save Image
     path_dir = "static/skin_data"
@@ -61,7 +61,7 @@ async def analyze_skin(
     if not tone:
         raise HTTPException(status_code=400, detail="Could not process image")
 
-    # 3. Save to Database (New Table)
+    # 3. Save to Database
     new_analysis = SkinToneAnalysis(
         user_id=current_user.id,
         detected_tone=tone,
@@ -82,7 +82,7 @@ async def analyze_skin(
 
 @router.get("/recommendations")
 async def get_clothing_recommendations(
-    category: str, 
+    category: str,  # Wedding, Casual, Party (Main Category)
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
@@ -99,7 +99,7 @@ async def get_clothing_recommendations(
 
     tone = latest_analysis.detected_tone
 
-    # 2. Detailed Color Guidance (User ko samjhany ke liye)
+    # 2. Detailed Color Guidance
     color_guidance = {
         "Fair": {
             "hex_palette": ["#50C878", "#002366", "#E0115F", "#FFD1DC", "#3EB489"],
@@ -120,10 +120,9 @@ async def get_clothing_recommendations(
 
     selected_guidance = color_guidance.get(tone, {"hex_palette": [], "names": [], "advice": ""})
 
-    # 3. Real Database Products Fetch Karein
-    # Note: Ensure karein aapne models.py mein Product table banaya hua hai
+    # 3. Real Database Products Fetch Karein (Updated to match your clean CSV columns structure)
+    # Hum match karenge main category (Wedding, Casual, Party) ko jo user select karega
     products = db.query(models.Product).filter(
-        models.Product.suitable_tone == tone,
         models.Product.category == category
     ).all()
 
@@ -139,6 +138,5 @@ async def get_clothing_recommendations(
             "hex_codes": selected_guidance["hex_palette"],
             "expert_advice": selected_guidance["advice"]
         },
-        "recommended_outfits": products # Ye database se real list layega
+        "recommended_outfits": products  # CSV data list with price, sub_category, and brand_name!
     }
-

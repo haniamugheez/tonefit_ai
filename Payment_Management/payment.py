@@ -59,12 +59,12 @@ class CheckoutDetails(BaseModel):
 
 @router.post("/checkout")
 async def process_checkout(details: CheckoutDetails, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    # 1. Fetch all items currently in the logged-in user's cart
+    # 1. Logged-in user ki cart se saari items nikalhein
     cart_items = db.query(models.Cart).filter(models.Cart.user_id == current_user.id).all()
     if not cart_items:
         raise HTTPException(status_code=400, detail="Checkout failed. Your cart is empty.")
 
-    # 2. Generate the main parent Order entry (Captures shipping address and payment method)
+    # 2. Main Order generate karein (Address aur Payment Method save karne ke liye)
     new_order = models.Order(
         user_id=current_user.id,
         delivery_address=details.delivery_address,
@@ -72,39 +72,38 @@ async def process_checkout(details: CheckoutDetails, db: Session = Depends(get_d
         status="Pending"
     )
     db.add(new_order)
-    db.flush()  # This populates new_order.id instantly without finalizing the transaction yet
+    db.flush()  # Isse new_order.id instantly generate ho jayegi loop ke liye
 
-    # 3. Loop through cart items to verify inventory stock and migrate data to order line items
+    # 3. Cart items par loop chala kar direct product details map karein (No Variants, No Stock check!)
     for item in cart_items:
-        variant = db.query(models.ProductVariant).filter(
-            models.ProductVariant.product_id == item.product_id,
-            models.ProductVariant.size == item.size
-        ).first()
+        product_details = db.query(models.Product).filter(models.Product.id == item.product_id).first()
         
-        # If the product variant doesn't exist or is out of stock, safely roll back the order creation
-        if not variant or variant.stock < item.quantity:
+        if not product_details:
             db.rollback()
             raise HTTPException(
-                status_code=400, 
-                detail=f"Stock verification failed for Product ID {item.product_id} in size {item.size}."
+                status_code=404, 
+                detail=f"Product ID {item.product_id} not found in our catalog."
             )
-        
-        # Deduct the purchased quantity from active database inventory stock
-        variant.stock -= item.quantity
 
-        # Create transactional detailed child records linked directly to this Order ID
+        # OrderItems history table mein data insert karein (Selected size ke sath jo AR ke liye chahiye)
         order_item = models.OrderItems(
             order_id=new_order.id,
             product_id=item.product_id,
-            size=item.size,
-            quantity=item.quantity
+            size=item.size,  # Flutter se aaya hua size direct save ho raha hai
+            quantity=item.quantity,
+            
+            # Direct product table se details ka snapshot le rahe hain
+            price=product_details.price,
+            main_category=product_details.main_category,
+            sub_category=product_details.sub_category,
+            brand_name=product_details.brand_name
         )
         db.add(order_item)
 
-    # 4. Clear out the active session cart data for this user since the transaction is successful
+    # 4. Successful transaction ke baad active user ki cart khali kar dein
     db.query(models.Cart).filter(models.Cart.user_id == current_user.id).delete()
     
-    # 5. Commit all database transitions cleanly in a single secure step
+    # 5. Saara data database mein permanently commit (save) karein
     db.commit()
 
     return {
