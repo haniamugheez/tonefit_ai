@@ -86,6 +86,10 @@ class Order(Base):
     status = Column(String(50), default="Pending")
     created_at = Column(DateTime, default=datetime.utcnow)
 
+    user = relationship("User")
+    # 🔥 ERROR FIX: 'items' relationship yahan define hona lazmi tha!
+    items = relationship("OrderItems", back_populates="order", cascade="all, delete-orphan")
+
 
 class OrderItems(Base):
     __tablename__ = "order_items"
