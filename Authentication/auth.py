@@ -43,7 +43,20 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 def _prehash(password: str) -> str:
     return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
+# Line 17 ke baad add karo:
+def validate_password(password: str) -> bool:
+    """Password ko validate karo pehle hash karne se"""
+    if not password:
+        raise ValueError("Password cannot be empty")
+    
+    if len(password) < 8:
+        raise ValueError("Password should atleast 8 characters long")
+    
+    return True
+
+# Phir hash_password() ko yeh se replace karo:
 def hash_password(password: str) -> str:
+    validate_password(password)  # Yeh line ADD KARO
     return pwd_context.hash(_prehash(password))
 
 def verify_password(password: str, hashed: str) -> bool:
@@ -76,8 +89,13 @@ def get_current_user(db: Session = Depends(database.get_db), token: str = Depend
         raise credentials_exception
     return user
 
+
+# Phir authenticate_user() ko yeh se replace karo:
 def authenticate_user(db: Session, email: str, password: str):
-    user = db.query(models.User).filter(models.User.email == email).first()
+    user = db.query(models.User).filter(
+        models.User.email == email, 
+        models.User.is_deleted == False  # Yeh line ADD KARO
+    ).first()
     if not user:
         return False
     if not verify_password(password, user.password):

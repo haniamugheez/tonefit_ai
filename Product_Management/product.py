@@ -1,7 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
+import re
+
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.orm import Session
 from Authentication.database import get_db
 from Authentication import models
+import csv
+
 
 router = APIRouter(prefix="/products", tags=["Product Inventory"])
 
@@ -21,3 +25,4 @@ async def get_product_sizes(product_id: int, db: Session = Depends(get_db)):
         "base_price": product.price,
         "available_sizes": ["S", "M", "L", "XL"]  # Standard sizes for AR Try-on dynamic simulation
     }
+

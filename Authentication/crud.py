@@ -58,6 +58,8 @@
 from sqlalchemy.orm import Session
 from Authentication.models import User
 from Authentication.auth import hash_password, verify_password
+from datetime import datetime, timedelta
+import random
 
 # 1. Email se user dhoondna
 def get_user_by_email(db: Session, email: str):
@@ -80,9 +82,10 @@ def create_user(db: Session, user_data: dict):
     db.refresh(db_user)
     return db_user
 
-# 3. Authentication Logic
+# 3. Authentication Logic (UPDATED - is_deleted check add karo)
 def authenticate_user(db: Session, email: str, password: str):
-    user = get_user_by_email(db, email)
+    # Yahan 'is_deleted == False' lazmi check karein
+    user = db.query(User).filter(User.email == email, User.is_deleted == False).first()
     if not user:
         return None
     if not verify_password(password, user.password):
@@ -92,9 +95,18 @@ def authenticate_user(db: Session, email: str, password: str):
 # 4. OTP Verification Logic
 def verify_user_otp(db: Session, phone_number: str, otp_code: str):
     user = db.query(User).filter(User.phone_number == phone_number).first()
-    # Testing ke liye '1234' rakha hai, aap yahan apni OTP logic laga sakte hain
-    if user and otp_code == "1234":
+    
+    if not user:
+        return None
+    
+    # OTP expiry check karo
+    if user.otp_expires_at and datetime.utcnow() > user.otp_expires_at:
+        return None  # OTP expire ho gaya
+    
+    # OTP match karo
+    if user.otp_code == otp_code:
         user.is_active = True
+        user.otp_code = None  # Used OTP ko clear karo
         db.commit()
         return user
     return None
@@ -115,39 +127,75 @@ def update_user_image(db: Session, user_id: int, image_path: str):
         user.profile_image = image_path
         db.commit()
 
-# 7. Delete User
-def delete_user(db: Session, user_id: int):
-    user = db.query(User).filter(User.id == user_id).first()
-    if user:
-        db.delete(user)
-        db.commit()
+# 7. Soft Delete User (UPDATED - password verification add karo)
+def soft_delete_user(db: Session, user_id: int, password: str):
+    """User ko soft delete karo with password verification"""
+    user = db.query(User).filter(User.id == user_id, User.is_deleted == False).first()
+    
+    if not user:
+        return False
+    
+    # Password verify karo
+    if not verify_password(password, user.password):
+        return False
+    
+    # Soft delete karo
+    user.is_deleted = True
+    db.commit()
+    return True
 
-def soft_delete_user(db: Session, user_id: int):
-    user = db.query(User).filter(User.id == user_id).first()
-    if user:
-        user.is_deleted = True  # Hard delete ki bajaye sirf flag change kiya
-        db.commit()
-        return True
-    return False
+# 8. NAYA: OTP Generate karo
+def generate_otp():
+    """Random 6-digit OTP generate karo"""
+    return str(random.randint(100000, 999999))
 
-# 8. Reset Password Logic (Specifically for Forget Password flow)
-def reset_password_with_otp(db: Session, email: str, otp_code: str, new_password: str):
-    # Pehle check karein ke user exist karta hai aur deleted nahi hai
+# 9. NAYA: Send OTP to User (Database mein save karo)
+def send_otp_to_user(db: Session, phone_number: str):
+    user = db.query(User).filter(User.phone_number == phone_number).first()
+    if not user:
+        return False
+    
+    otp = generate_otp()
+    user.otp_code = otp
+    user.otp_expires_at = datetime.utcnow() + timedelta(minutes=10)  # 10 min validity
+    user.last_otp_sent_at = datetime.utcnow()
+    db.commit()
+    
+    # Yahan send to SMS service (Twilio, etc.)
+    print(f"OTP for {phone_number}: {otp}")  # Testing ke liye
+    return True
+
+# 10. NAYA: Check karo ke resend OTP kar sakta hai ya nahi
+def can_resend_otp(db: Session, phone_number: str):
+    user = db.query(User).filter(User.phone_number == phone_number).first()
+    if not user or not user.last_otp_sent_at:
+        return True, 0
+    
+    time_since_last_otp = datetime.utcnow() - user.last_otp_sent_at
+    resend_cooldown = timedelta(seconds=30)  # 30 seconds mein 1 baar resend kar sakte ho
+    
+    if time_since_last_otp >= resend_cooldown:
+        return True, 0
+    else:
+        seconds_left = int((resend_cooldown - time_since_last_otp).total_seconds())
+        return False, seconds_left
+
+# 11. NAYA: Reset Password with OTP (UPDATED - OTP expiry check add karo)
+def reset_user_password(db: Session, email: str, new_password: str, otp_code: str):
     user = db.query(User).filter(User.email == email, User.is_deleted == False).first()
     
-    # # OTP Check (Abhi '1234' testing ke liye hai)
-    if user and otp_code == "1234":
+    if not user:
+        return False
+    
+    # OTP expiry check karo
+    if user.otp_expires_at and datetime.utcnow() > user.otp_expires_at:
+        return False
+    
+    # OTP match karo
+    if user.otp_code == otp_code:
         user.password = hash_password(new_password)
+        user.otp_code = None  # Used OTP ko clear karo
         db.commit()
         return True
+    
     return False
-
-# Authenticate ko bhi update karein taake deleted user login na ho sakay
-def authenticate_user(db: Session, email: str, password: str):
-    # Yahan 'is_deleted == False' lazmi check karein
-    user = db.query(User).filter(User.email == email, User.is_deleted == False).first()
-    if not user:
-        return None
-    if not verify_password(password, user.password):
-        return None
-    return user

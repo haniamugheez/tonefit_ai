@@ -157,12 +157,19 @@ app.include_router(payment_router)
 
 @app.post("/register", response_model=schemas.UserOut, tags=["Authentication"])
 def register(user: schemas.UserRegister, db: Session = Depends(get_db)):
+    # 1. Email check karo
     if crud.get_user_by_email(db, user.email):
         raise HTTPException(status_code=400, detail="Email already registered")
     
+    # 2. User create karo
     user_data = user.model_dump() if hasattr(user, 'model_dump') else user.dict()
     user_data.pop("confirm_password") 
-    return crud.create_user(db, user_data)
+    new_user = crud.create_user(db, user_data)
+    
+    # 3. NAYA: Registration ke baad OTP automatically send karo
+    crud.send_otp_to_user(db, new_user.phone_number)
+    
+    return new_user
 
 @app.post("/verify-otp", tags=["Authentication"])
 def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
@@ -185,6 +192,9 @@ def login_user(user: schemas.UserLogin, db: Session = Depends(get_db)):
     
     access_token = create_access_token(data={"sub": db_user.email})
     return {"access_token": access_token, "token_type": "bearer"}
+
+
+
 
 # --- 6. PROFILE MANAGEMENT ENDPOINTS ---
 
@@ -225,6 +235,69 @@ def reset_password(payload: schemas.ResetPassword, db: Session = Depends(get_db)
     if not success:
         raise HTTPException(status_code=400, detail="Invalid OTP or Email")
     return {"message": "Password reset successfully"}
+
+
+# Existing imports ke baad add karo ye endpoints:
+
+# --- DELETE PROFILE ENDPOINT ---
+@app.delete("/profile", tags=["Profile Management"])
+def delete_profile(
+    payload: schemas.DeleteAccount,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """User apna account delete kar sakta hai (Soft delete)"""
+    
+    # Password verify karo
+    success = crud.soft_delete_user(db, current_user.id, payload.password)
+    
+    if not success:
+        raise HTTPException(status_code=400, detail="Invalid password")
+    
+    return {"message": "Account successfully deleted"}
+
+# --- RESEND OTP ENDPOINT ---
+@app.post("/resend-otp", response_model=schemas.OTPStatus, tags=["Authentication"])
+def resend_otp(payload: schemas.ResendOTP, db: Session = Depends(get_db)):
+    """User OTP resend kar sakta hai (30 second cooldown)"""
+    
+    # Check karo ke resend kar sakta hai ya nahi
+    can_resend, seconds_left = crud.can_resend_otp(db, payload.phone_number)
+    
+    if not can_resend:
+        return {
+            "can_resend": False,
+            "seconds_until_resend": seconds_left,
+            "message": f"Please wait {seconds_left} seconds before requesting a new OTP"
+        }
+    
+    # Naya OTP send karo
+    user = crud.send_otp_to_user(db, payload.phone_number)
+    
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    return {
+        "can_resend": True,
+        "seconds_until_resend": 0,
+        "message": "OTP sent successfully (Use '1234' for testing)"
+    }
+
+# --- CHANGE PASSWORD ENDPOINT (for logged-in users) ---
+@app.post("/change-password", tags=["Profile Management"])
+def change_password(
+    payload: schemas.PasswordReset,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Logged-in user apna password change kar sakta hai"""
+    
+    success = crud.update_password(db, current_user.id, payload.new_password)
+    
+    if not success:
+        raise HTTPException(status_code=400, detail="Failed to update password")
+    
+    return {"message": "Password changed successfully"}
 
 # --- 7. RECOMMENDATION ENDPOINT ---
 @app.get("/recommendations", tags=["Core Features"])

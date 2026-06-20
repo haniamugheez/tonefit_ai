@@ -108,6 +108,20 @@ class ResetPassword(BaseModel):
         if 'new_password' in values and v != values['new_password']:
             raise ValueError('Passwords do not match!')
         return v
+    
+
+class DeleteAccount(BaseModel):
+    password: str  # Confirmation ke liye
+
+# Resend OTP Model
+class ResendOTP(BaseModel):
+    phone_number: str
+
+# OTP Timer Response
+class OTPStatus(BaseModel):
+    can_resend: bool
+    seconds_until_resend: int  # Kitne seconds baad resend kar sakta hai
+    message: str
 
 class SkinToneResponse(BaseModel):
     id: int

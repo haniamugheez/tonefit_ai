@@ -31,6 +31,9 @@ class User(Base):
     is_active = Column(Boolean, default=False) 
     profile_image = Column(String(255), nullable=True)
     is_deleted = Column(Boolean, default=False) 
+    otp_code = Column(String(6), nullable=True)  # OTP store karne ke liye
+    otp_expires_at = Column(DateTime, nullable=True)  # OTP expiry time
+    last_otp_sent_at = Column(DateTime, nullable=True)  # Resend limit ke liye
 
     skin_analyses = relationship("SkinToneAnalysis", back_populates="owner")
 
