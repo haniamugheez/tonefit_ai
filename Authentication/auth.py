@@ -43,14 +43,18 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 def _prehash(password: str) -> str:
     return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
-# Line 17 ke baad add karo:
 def validate_password(password: str) -> bool:
     """Password ko validate karo pehle hash karne se"""
     if not password:
-        raise ValueError("Password cannot be empty")
+        raise ValueError("Password khali nahi ho sakta")
     
     if len(password) < 8:
-        raise ValueError("Password should atleast 8 characters long")
+        raise ValueError("Password kam se kam 8 characters hona chahiye")
+    
+    # SHA256 hexdigest 64 bytes hota hai jo bcrypt ke limit se safe hai
+    # Lekin extra safety check karo
+    if len(password) > 100:
+        raise ValueError("Password bhut lamba hai")
     
     return True
 
