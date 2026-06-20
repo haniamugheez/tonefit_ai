@@ -57,7 +57,7 @@ class Product(Base):
     sub_category = Column(String(100), nullable=True)
     main_category = Column(String(100), nullable=True) # maps to your main_category column in workbench
     brand_name = Column(String(100), nullable=True)
-    price = Column(Float, nullable=False, default=0.0)
+    price = Column(String(100), nullable=False, default="0")
 
 
 
