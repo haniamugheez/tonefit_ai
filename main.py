@@ -110,6 +110,9 @@
 
 ## -----------------------  FINAL CODE --------------------------------
 
+
+
+
 import os
 import shutil
 import uuid
@@ -163,10 +166,10 @@ def register(user: schemas.UserRegister, db: Session = Depends(get_db)):
     
     # Password validation (pehle check karo)
     if len(user.password) < 8:
-        raise HTTPException(status_code=400, detail="Password kam se kam 8 characters hona chahiye")
+        raise HTTPException(status_code=400, detail="Password should be at least 8 characters long")
     
     if len(user.password) > 100:
-        raise HTTPException(status_code=400, detail="Password bhut lamba hai")
+        raise HTTPException(status_code=400, detail="Password is too long. Please choose a shorter password.")
     
     # User create karo
     user_data = user.model_dump() if hasattr(user, 'model_dump') else user.dict()
