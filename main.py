@@ -157,16 +157,23 @@ app.include_router(payment_router)
 
 @app.post("/register", response_model=schemas.UserOut, tags=["Authentication"])
 def register(user: schemas.UserRegister, db: Session = Depends(get_db)):
-    # 1. Email check karo
+    # Email check
     if crud.get_user_by_email(db, user.email):
         raise HTTPException(status_code=400, detail="Email already registered")
     
-    # 2. User create karo
+    # Password validation (pehle check karo)
+    if len(user.password) < 8:
+        raise HTTPException(status_code=400, detail="Password kam se kam 8 characters hona chahiye")
+    
+    if len(user.password) > 100:
+        raise HTTPException(status_code=400, detail="Password bhut lamba hai")
+    
+    # User create karo
     user_data = user.model_dump() if hasattr(user, 'model_dump') else user.dict()
-    user_data.pop("confirm_password") 
+    user_data.pop("confirm_password")
     new_user = crud.create_user(db, user_data)
     
-    # 3. NAYA: Registration ke baad OTP automatically send karo
+    # OTP send karo
     crud.send_otp_to_user(db, new_user.phone_number)
     
     return new_user
