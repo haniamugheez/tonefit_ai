@@ -1,8 +1,12 @@
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
+import os
 
-DATABASE_URL = "mysql+pymysql://root:123$h@51.21.170.34:3306/tonefit_ai"
+DB_HOST = os.getenv("DB_HOST", "51.20.9.95") 
+DB_PASSWORD = os.getenv("DB_PASSWORD", "password")
+
+DATABASE_URL = f"mysql+pymysql://root:{DB_PASSWORD}@{DB_HOST}:3306/tonefit_ai"
 
 # Yahan par update karein:
 engine = create_engine(
