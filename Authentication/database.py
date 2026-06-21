@@ -3,12 +3,12 @@ from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 import os
 
-# DB_HOST = os.getenv("DB_HOST", "51.20.9.95") 
-# DB_PASSWORD = os.getenv("DB_PASSWORD", "password")
+DB_HOST = os.getenv("DB_HOST", "51.20.9.95") 
+DB_PASSWORD = os.getenv("DB_PASSWORD", "password")
 
-# DATABASE_URL = f"mysql+pymysql://root:{DB_PASSWORD}@{DB_HOST}:3306/tonefit_ai"
+DATABASE_URL = f"mysql+pymysql://root:{DB_PASSWORD}@{DB_HOST}:3306/tonefit_ai"
 
-DATABASE_URL = "sqlite:///./tonefit_ai.db"
+
 
 # Yahan par update karein:
 engine = create_engine(
