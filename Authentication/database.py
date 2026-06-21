@@ -3,10 +3,14 @@ from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 import os
 
+<<<<<<< Updated upstream
 DB_HOST = os.getenv("DB_HOST", "51.20.9.95") 
 DB_PASSWORD = os.getenv("DB_PASSWORD", "password")
 
 DATABASE_URL = f"mysql+pymysql://root:{DB_PASSWORD}@{DB_HOST}:3306/tonefit_ai"
+=======
+DATABASE_URL = "mysql+pymysql://root:123$h@localhost:3306/tonefit_ai"
+>>>>>>> Stashed changes
 
 # Yahan par update karein:
 engine = create_engine(
