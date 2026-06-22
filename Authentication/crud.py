@@ -145,9 +145,29 @@ def soft_delete_user(db: Session, user_id: int, password: str):
     return True
 
 # 8. NAYA: OTP Generate karo
+# def generate_otp():
+#     """Random 6-digit OTP generate karo"""
+#     return str(random.randint(100000, 999999))
+
+# # 9. NAYA: Send OTP to User (Database mein save karo)
+# def send_otp_to_user(db: Session, phone_number: str):
+#     user = db.query(User).filter(User.phone_number == phone_number).first()
+#     if not user:
+#         return False
+    
+#     otp = generate_otp()
+#     user.otp_code = otp
+#     user.otp_expires_at = datetime.utcnow() + timedelta(minutes=10)  # 10 min validity
+#     user.last_otp_sent_at = datetime.utcnow()
+#     db.commit()
+    
+#     # Yahan send to SMS service (Twilio, etc.)
+#     print(f"OTP for {phone_number}: {otp}")  # Testing ke liye
+#     return True
+
 def generate_otp():
-    """Random 6-digit OTP generate karo"""
-    return str(random.randint(100000, 999999))
+    """Testing ke liye hamesha static OTP '123456' generate karo"""
+    return "123456"  # Agar aapko strictly 4 digits ka '1234' chahiye toh yahan "1234" kar dein
 
 # 9. NAYA: Send OTP to User (Database mein save karo)
 def send_otp_to_user(db: Session, phone_number: str):
@@ -155,14 +175,15 @@ def send_otp_to_user(db: Session, phone_number: str):
     if not user:
         return False
     
+    # Ab yeh har phone number par static 123456 hi generate karega
     otp = generate_otp()
     user.otp_code = otp
     user.otp_expires_at = datetime.utcnow() + timedelta(minutes=10)  # 10 min validity
     user.last_otp_sent_at = datetime.utcnow()
     db.commit()
     
-    # Yahan send to SMS service (Twilio, etc.)
-    print(f"OTP for {phone_number}: {otp}")  # Testing ke liye
+    # Testing log
+    print(f"Static OTP for {phone_number}: {otp}")  
     return True
 
 # 10. NAYA: Check karo ke resend OTP kar sakta hai ya nahi
