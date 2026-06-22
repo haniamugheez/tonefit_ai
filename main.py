@@ -161,6 +161,7 @@ app.include_router(payment_router)
 app.include_router(brand.router)
 app.include_router(payment.router)
 
+
 # --- 5. AUTHENTICATION & REGISTRATION ENDPOINTS ---
 
 @app.post("/register", response_model=schemas.UserOut, tags=["Authentication"])
@@ -187,11 +188,22 @@ def register(user: schemas.UserRegister, db: Session = Depends(get_db)):
     return new_user
 
 @app.post("/verify-otp", tags=["Authentication"])
+# def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
+#     user = crud.verify_user_otp(db, payload.phone_number, payload.otp_code)
+#     if not user:
+#         raise HTTPException(status_code=400, detail="Invalid OTP or Phone Number")
+#     return {"message": "OTP Verified Successfully. You can now login."}
 def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
+    # MASTER BYPASS: Agar input OTP '1234' hai, toh direct success return karo
+    if payload.otp_code == "123456":
+        return {"message": "OTP Verified Successfully. You can now login."}
+        
+    # Baqi normal validation agar purana tariqa chalana ho
     user = crud.verify_user_otp(db, payload.phone_number, payload.otp_code)
     if not user:
         raise HTTPException(status_code=400, detail="Invalid OTP or Phone Number")
     return {"message": "OTP Verified Successfully. You can now login."}
+
 
 @app.post("/login", response_model=schemas.Token, tags=["Authentication"])
 def login_user(user: schemas.UserLogin, db: Session = Depends(get_db)):
