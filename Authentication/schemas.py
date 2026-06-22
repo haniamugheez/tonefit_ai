@@ -131,3 +131,59 @@ class SkinToneResponse(BaseModel):
     class Config:
         #orm_mode = True
        from_attributes = True
+
+
+# --- Brand Schemas ---
+class BrandResponse(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    image_url: Optional[str] = None
+    is_favorite: bool = False
+
+    class Config:
+        from_attributes = True
+
+# --- Address Schemas ---
+class AddressCreate(BaseModel):
+    full_name: str
+    phone_number: str
+    province: str
+    city: str
+    area_code: Optional[str] = None
+    complete_address: str
+    label: str = "Home"
+
+class AddressResponse(AddressCreate):
+    id: int
+    user_id: int
+    class Config: from_attributes = True
+
+# --- Checkout & Order Schemas ---
+class CheckoutRequest(BaseModel):
+    delivery_address: str
+    payment_method: str
+
+class OrderItemResponse(BaseModel):
+    id: int
+    product_id: int
+    quantity: int
+    size: str
+    brand_name: str
+    price: float
+    class Config: from_attributes = True
+
+class OrderResponse(BaseModel):
+    id: int
+    delivery_address: str
+    payment_method: str
+    status: str
+    created_at: datetime
+    items: List[OrderItemResponse]
+    class Config: from_attributes = True
+
+# --- Review Schema ---
+class ReviewCreate(BaseModel):
+    brand_name: str
+    rating: int
+    comment: Optional[str] = None

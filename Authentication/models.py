@@ -15,6 +15,7 @@
 # ----------------- FINAL MODELS LOGIC -----------------
 
 from datetime import datetime
+from typing import Optional
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime, Float
 from sqlalchemy.orm import relationship
 from Authentication.database import Base
@@ -111,6 +112,75 @@ class OrderItems(Base):
 
     order = relationship("Order", back_populates="items")
     product = relationship("Product")
+
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Boolean, Float
+from sqlalchemy.orm import relationship
+from datetime import datetime
+
+# ---- BAAQI PURANE TABLES WAISE HI RAHENGE ----
+
+class Brand(Base):
+    __tablename__ = "brands"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(100), unique=True, index=True) 
+    description = Column(String(255), nullable=True)    
+    image_url = Column(String(255), nullable=True)      
+
+
+class FavoriteBrand(Base):
+    __tablename__ = "favorite_brands"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+    brand_id = Column(Integer, ForeignKey("brands.id", ondelete="CASCADE"))
+
+    brand = relationship("Brand")
+
+
+class UserAddress(Base):
+    __tablename__ = "user_addresses"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+    full_name = Column(String(100), nullable=False)
+    phone_number = Column(String(20), nullable=False)
+    province = Column(String(100), nullable=False)
+    city = Column(String(100), nullable=False)
+    area_code = Column(String(20), nullable=True)
+    complete_address = Column(String(255), nullable=False)
+    label = Column(String(20), default="Home") 
+    is_default = Column(Boolean, default=False)
+
+
+class BrandReview(Base):
+    __tablename__ = "brand_reviews"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+    brand_name = Column(String(100), nullable=False) 
+    rating = Column(Integer, nullable=False)         
+    comment = Column(String(500), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    user = relationship("User")
+
+class CheckoutDetails(BaseModel):
+    delivery_address: str
+    payment_method: str             # "Debit/Credit Card" ya "COD"
+    card_number: Optional[str] = None   # Optional taake COD par error na aaye
+    expiry_date: Optional[str] = None   # Optional (e.g., "12/28")
+    cvv: Optional[str] = None           # Optional (e.g., "123")
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+    title = Column(String(100), nullable=False)
+    message = Column(String(255), nullable=False)
+    is_read = Column(Boolean, default=False) # Shuru mein unread hoga
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 class TryOnHistory(Base):
     __tablename__ = "tryon_history"

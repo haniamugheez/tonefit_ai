@@ -130,6 +130,8 @@ from Skintone_analysis_recommendation.skintone import router as skin_router
 from Product_Management.product import router as products_router
 from Cart_Management.cart import router as cart_router
 from Payment_Management.payment import router as payment_router
+from Product_Management import brand
+from Payment_Management import payment
 
 # --- 1. DATABASE INITIALIZATION ---
 models.Base.metadata.create_all(bind=engine)
@@ -156,6 +158,9 @@ app.include_router(skin_router)
 app.include_router(products_router)
 app.include_router(cart_router)
 app.include_router(payment_router)
+app.include_router(brand.router)
+app.include_router(payment.router)
+
 # --- 5. AUTHENTICATION & REGISTRATION ENDPOINTS ---
 
 @app.post("/register", response_model=schemas.UserOut, tags=["Authentication"])
