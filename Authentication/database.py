@@ -8,7 +8,7 @@ DB_HOST = os.getenv("DB_HOST", "tonefitairds.c7qw2gcygsnz.eu-north-1.rds.amazona
 
 # Line 9: Yahan username bhi update karein (agar 'root' nahi hai to)
 # Aksar RDS ka default username 'admin' hota hai, 'root' nahi.
-DATABASE_URL = f"mysql+pymysql://mysqladmin:{DB_PASSWORD}@{DB_HOST}:3306/AWS_ToneFit_Db"
+DATABASE_URL = f"mysql+pymysql://mysqladmin:{'123$hania'}@{DB_HOST}:3306/AWS_ToneFit_Db"
 
 
 
