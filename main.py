@@ -133,8 +133,8 @@ from Payment_Management.payment import router as payment_router
 from Product_Management import brand
 from Payment_Management import payment
 from fastapi.security import OAuth2PasswordRequestForm
-from Authentication import auth
-
+from Authentication.auth import router as auth_router
+from fastapi.middleware.cors import CORSMiddleware
 
 
 
@@ -150,6 +150,14 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url=None
 )  
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Yeh browser ko har jagah se request allow karega
+    allow_credentials=True,
+    allow_methods=["*"],  # GET, POST, DELETE, PUT sab allow karega
+    allow_headers=["*"],  # Auth headers (Bearer Tokens) ko allow karega
+)
 
 
 # --- 3. STATIC FILES & DIRECTORY SETUP ---
@@ -167,7 +175,8 @@ app.include_router(cart_router)
 app.include_router(payment_router)
 app.include_router(brand.router)
 app.include_router(payment.router)
-app.include_router(auth.router)
+app.include_router(auth_router, prefix="/auth")
+
 
 
 # --- 5. AUTHENTICATION & REGISTRATION ENDPOINTS ---
@@ -229,14 +238,50 @@ def login_user(user: schemas.UserLogin, db: Session = Depends(get_db)):
     return {"access_token": access_token, "token_type": "bearer"}
 
 
-@app.post("/login-form", response_model=schemas.Token, tags=["Authentication"])
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    user = authenticate_user(db, email=form_data.username, password=form_data.password)
-    if not user:
-        raise HTTPException(status_code=401, detail="Incorrect email or password")
-        
-    access_token = create_access_token(data={"sub": user.email})
-    return {"access_token": access_token, "token_type": "bearer"}
+@app.post("/token", response_model=dict, tags=["Authentication"])
+async def login(
+    form_data: OAuth2PasswordRequestForm = Depends(), 
+    db: Session = Depends(get_db)
+):
+    """
+    OAuth2 compatible token endpoint
+    """
+    # form_data.username = email
+    # form_data.password = password
+    
+    db_user = authenticate_user(db, form_data.username, form_data.password)
+    
+    if not db_user:
+        raise HTTPException(
+            status_code=401, 
+            detail="Invalid email or password"
+        )
+    
+    if hasattr(db_user, 'is_deleted') and db_user.is_deleted:
+        raise HTTPException(
+            status_code=401, 
+            detail="This account has been deleted"
+        )
+
+    if not db_user.is_active:
+        raise HTTPException(
+            status_code=403, 
+            detail="Please verify your OTP first"
+        )
+    
+    access_token = create_access_token(
+        data={"sub": db_user.email},
+        expires_delta=timedelta(hours=24)
+    )
+    
+    return {
+        "access_token": access_token, 
+        "token_type": "bearer",
+        "user_id": db_user.id
+    }
+
+
+
 
 
 
