@@ -219,6 +219,10 @@ def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
     user = crud.verify_user_otp(db, payload.phone_number, payload.otp_code)
     if not user:
         raise HTTPException(status_code=400, detail="Invalid OTP or Phone Number")
+    
+    user.is_active = True  # ← یہ add کرو
+    db.commit() 
+    
     return {"message": "OTP Verified Successfully. You can now login."}
 
 
