@@ -238,47 +238,47 @@ def login_user(user: schemas.UserLogin, db: Session = Depends(get_db)):
     return {"access_token": access_token, "token_type": "bearer"}
 
 
-@app.post("/token", response_model=dict, tags=["Authentication"])
-async def login(
-    form_data: OAuth2PasswordRequestForm = Depends(), 
-    db: Session = Depends(get_db)
-):
-    """
-    OAuth2 compatible token endpoint
-    """
-    # form_data.username = email
-    # form_data.password = password
+# @app.post("/token", response_model=dict, tags=["Authentication"])
+# async def login(
+#     form_data: OAuth2PasswordRequestForm = Depends(), 
+#     db: Session = Depends(get_db)
+# ):
+#     """
+#     OAuth2 compatible token endpoint
+#     """
+#     # form_data.username = email
+#     # form_data.password = password
     
-    db_user = authenticate_user(db, form_data.username, form_data.password)
+#     db_user = authenticate_user(db, form_data.username, form_data.password)
     
-    if not db_user:
-        raise HTTPException(
-            status_code=401, 
-            detail="Invalid email or password"
-        )
+#     if not db_user:
+#         raise HTTPException(
+#             status_code=401, 
+#             detail="Invalid email or password"
+#         )
     
-    if hasattr(db_user, 'is_deleted') and db_user.is_deleted:
-        raise HTTPException(
-            status_code=401, 
-            detail="This account has been deleted"
-        )
+#     if hasattr(db_user, 'is_deleted') and db_user.is_deleted:
+#         raise HTTPException(
+#             status_code=401, 
+#             detail="This account has been deleted"
+#         )
 
-    if not db_user.is_active:
-        raise HTTPException(
-            status_code=403, 
-            detail="Please verify your OTP first"
-        )
+#     if not db_user.is_active:
+#         raise HTTPException(
+#             status_code=403, 
+#             detail="Please verify your OTP first"
+#         )
     
-    access_token = create_access_token(
-        data={"sub": db_user.email},
-        expires_delta=timedelta(hours=24)
-    )
+#     access_token = create_access_token(
+#         data={"sub": db_user.email},
+#         expires_delta=timedelta(hours=24)
+#     )
     
-    return {
-        "access_token": access_token, 
-        "token_type": "bearer",
-        "user_id": db_user.id
-    }
+#     return {
+#         "access_token": access_token, 
+#         "token_type": "bearer",
+#         "user_id": db_user.id
+#     }
 
 
 
