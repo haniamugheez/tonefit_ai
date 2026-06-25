@@ -391,23 +391,102 @@
 #         db.commit()
 #         return {"message": f"Added {brand_name} to favorites", "is_favorite": True}
 
-from fastapi import APIRouter, Depends, HTTPException
+# from fastapi import APIRouter, Depends, HTTPException
+# from sqlalchemy import text
+# from sqlalchemy.orm import Session
+# from typing import List
+# from Authentication.database import get_db
+# from Authentication import models, schemas
+# from Authentication.auth import get_current_user 
+
+# router = APIRouter(prefix="/brands", tags=["Brand Management"])
+
+
+# # 1. GET ALL BRANDS (Ab image_url aur description products data se real aayegi)
+# @router.get("/", response_model=List[schemas.BrandResponse])
+# async def get_all_brands(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    
+#     # Advanced Raw SQL Query: Har unique brand ka pehla available product record uthayen 
+#     # Taake hume us brand ki valid image_url aur product metadata mil sake
+#     sql_query = text("""
+#         SELECT p1.brand_name, p1.image_url, p1.name as product_name
+#         FROM products p1
+#         INNER JOIN (
+#             SELECT brand_name, MIN(id) as min_id
+#             FROM products
+#             WHERE brand_name IS NOT NULL
+#             GROUP BY brand_name
+#         ) p2 ON p1.id = p2.min_id
+#         LIMIT 4
+#     """)
+    
+#     brand_rows = db.execute(sql_query).fetchall()
+    
+#     # User ke already favorited brand IDs database se nikalen
+#     fav_brand_ids = db.query(models.FavoriteBrand.brand_id).filter(models.FavoriteBrand.user_id == current_user.id).all()
+#     fav_brand_ids = [f[0] for f in fav_brand_ids]
+
+#     result = []
+#     for row in brand_rows:
+#         b_name = row.brand_name
+#         # Consistent unique integer hashing logic for mapping identifiers
+#         assigned_id = abs(hash(b_name)) % 10000  
+        
+#         brand_data = schemas.BrandResponse(
+#             id=assigned_id,  
+#             name=b_name,  
+#             description=f"Trending collection from {b_name}", # Default dynamic description
+#             image_url=row.image_url if row.image_url else "https://via.placeholder.com/150", # Real image url from products
+#             is_favorite=assigned_id in fav_brand_ids  
+#         )
+#         result.append(brand_data)
+        
+#     return result
+
+import boto3
+from botocore.exceptions import NoCredentialsError
+from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from typing import List
-from Authentication.database import get_db
-from Authentication import models, schemas
-from Authentication.auth import get_current_user 
+# Baaki imports (schemas, models, get_db, etc.) same rahenge
 
-router = APIRouter(prefix="/brands", tags=["Brand Management"])
+# AWS S3 Client Setup (Yeh credentials aapki .env file mein hone chahiye)
+import os
+s3_client = boto3.client(
+    's3',
+    aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
+    aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
+    region_name=os.getenv("AWS_REGION", "eu-north-1")
+)
 
+BUCKET_NAME = "awstonefitai"
 
-# 1. GET ALL BRANDS (Ab image_url aur description products data se real aayegi)
-@router.get("/", response_model=List[schemas.BrandResponse])
-async def get_all_brands(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+def generate_presigned_url(s3_url: str) -> str:
+    """S3 full URL se key nikal kar 1 ghante ke liye signed URL banata hai"""
+    if not s3_url or "amazonaws.com/" not in s3_url:
+        return s3_url or "https://via.placeholder.com/150"
     
-    # Advanced Raw SQL Query: Har unique brand ka pehla available product record uthayen 
-    # Taake hume us brand ki valid image_url aur product metadata mil sake
+    try:
+        # URL se object key extract karna (e.g., "Party_Wear/dress.jpg")
+        object_key = s3_url.split("amazonaws.com/")[-1]
+        
+        # 3600 seconds (1 hour) ke liye temporary access link generate hoga
+        presigned_url = s3_client.generate_presigned_url(
+            'get_object',
+            Params={'Bucket': BUCKET_NAME, 'Key': object_key},
+            ExpiresIn=3600
+        )
+        return presigned_url
+    except Exception:
+        # Agar AWS keys ka koi maslah ho toh original URL hi bhej dein fallback ke liye
+        return s3_url
+
+@router.get("/", response_model=List[schemas.BrandResponse])
+async def get_all_brands(
+    db: Session = Depends(get_db), 
+    current_user: models.User = Depends(get_current_user)
+):
+    # Advanced Raw SQL Query
     sql_query = text("""
         SELECT p1.brand_name, p1.image_url, p1.name as product_name
         FROM products p1
@@ -422,22 +501,28 @@ async def get_all_brands(db: Session = Depends(get_db), current_user: models.Use
     
     brand_rows = db.execute(sql_query).fetchall()
     
-    # User ke already favorited brand IDs database se nikalen
-    fav_brand_ids = db.query(models.FavoriteBrand.brand_id).filter(models.FavoriteBrand.user_id == current_user.id).all()
+    # User ke favorited brands nikalen
+    fav_brand_ids = db.query(models.FavoriteBrand.brand_id).filter(
+        models.FavoriteBrand.user_id == current_user.id
+    ).all()
     fav_brand_ids = [f[0] for f in fav_brand_ids]
-
+    
     result = []
     for row in brand_rows:
-        b_name = row.brand_name
-        # Consistent unique integer hashing logic for mapping identifiers
-        assigned_id = abs(hash(b_name)) % 10000  
+        b_name = row[0]        # brand_name
+        raw_s3_url = row[1]    # image_url (Jo 403 de raha tha)
+        
+        # Ab hum is private S3 URL ko signed URL mein convert karenge
+        secure_image_url = generate_presigned_url(raw_s3_url)
+        
+        assigned_id = abs(hash(b_name)) % 10000
         
         brand_data = schemas.BrandResponse(
-            id=assigned_id,  
-            name=b_name,  
-            description=f"Trending collection from {b_name}", # Default dynamic description
-            image_url=row.image_url if row.image_url else "https://via.placeholder.com/150", # Real image url from products
-            is_favorite=assigned_id in fav_brand_ids  
+            id=assigned_id,
+            name=b_name,
+            description=f"Trending collection from {b_name}",
+            image_url=secure_image_url,  # Ab yeh temporary working token wala link jayega
+            is_favorite=assigned_id in fav_brand_ids
         )
         result.append(brand_data)
         
@@ -485,29 +570,60 @@ async def get_products_by_brand(brand_name: str, db: Session = Depends(get_db)):
 
 
 # 4. TOGGLE FAVORITE BRAND (Direct click from UI or cards seamlessly supported)
-@router.post("/{brand_name}/toggle-favorite")
-async def toggle_favorite(brand_name: str, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    check_product_sql = text("SELECT brand_name FROM products WHERE brand_name = :b_name LIMIT 1")
-    product_exists = db.execute(check_product_sql, {"b_name": brand_name}).fetchone()
+# @router.post("/{brand_name}/toggle-favorite")
+# async def toggle_favorite(brand_name: str, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+#     check_product_sql = text("SELECT brand_name FROM products WHERE brand_name = :b_name LIMIT 1")
+#     product_exists = db.execute(check_product_sql, {"b_name": brand_name}).fetchone()
     
-    if not product_exists:
-        raise HTTPException(status_code=404, detail="Brand not found in products dataset")
+#     if not product_exists:
+#         raise HTTPException(status_code=404, detail="Brand not found in products dataset")
 
-    assigned_id = abs(hash(brand_name)) % 10000
+#     assigned_id = abs(hash(brand_name)) % 10000
 
-    brand_in_db = db.query(models.Brand).filter(models.Brand.id == assigned_id).first()
-    if not brand_in_db:
-        if hasattr(models.Brand, 'brand_name'):
-            new_brand_entry = models.Brand(id=assigned_id, brand_name=brand_name)
-        else:
-            new_brand_entry = models.Brand(id=assigned_id, name=brand_name)
+#     brand_in_db = db.query(models.Brand).filter(models.Brand.id == assigned_id).first()
+#     if not brand_in_db:
+#         if hasattr(models.Brand, 'brand_name'):
+#             new_brand_entry = models.Brand(id=assigned_id, brand_name=brand_name)
+#         else:
+#             new_brand_entry = models.Brand(id=assigned_id, name=brand_name)
             
-        db.add(new_brand_entry)
-        db.commit()  
+#         db.add(new_brand_entry)
+#         db.commit()  
 
+#     existing_fav = db.query(models.FavoriteBrand).filter(
+#         models.FavoriteBrand.user_id == current_user.id, 
+#         models.FavoriteBrand.brand_id == assigned_id
+#     ).first()
+
+#     if existing_fav:
+#         db.delete(existing_fav)
+#         db.commit()
+#         return {"message": f"Removed {brand_name} from favorites", "is_favorite": False}
+#     else:
+#         new_fav = models.FavoriteBrand(user_id=current_user.id, brand_id=assigned_id)
+#         db.add(new_fav)
+#         db.commit()
+#         return {"message": f"Added {brand_name} to favorites", "is_favorite": True}
+
+# Path parameter ko ID ki bajae brand_name (string) kar dein
+@router.post("/{brand_name}/toggle-favorite")
+async def toggle_favorite(
+    brand_name: str, 
+    db: Session = Depends(get_db), 
+    current_user: models.User = Depends(get_current_user)
+):
+    # 1. Check karein ke kya yeh brand products table mein real mein exist karta hai?
+    brand_exists = db.query(product_module.Product).filter(
+        product_module.Product.brand_name == brand_name
+    ).first()
+    
+    if not brand_exists:
+        raise HTTPException(status_code=404, detail="Brand not found in product database")
+
+    # 2. Favorite checking (Ab IDs match karne ki bajae direct string name match hoga)
     existing_fav = db.query(models.FavoriteBrand).filter(
-        models.FavoriteBrand.user_id == current_user.id, 
-        models.FavoriteBrand.brand_id == assigned_id
+        models.FavoriteBrand.user_id == current_user.id,
+        models.FavoriteBrand.brand_name == brand_name  # Make sure models.FavoriteBrand mein brand_name column string ho
     ).first()
 
     if existing_fav:
@@ -515,7 +631,7 @@ async def toggle_favorite(brand_name: str, db: Session = Depends(get_db), curren
         db.commit()
         return {"message": f"Removed {brand_name} from favorites", "is_favorite": False}
     else:
-        new_fav = models.FavoriteBrand(user_id=current_user.id, brand_id=assigned_id)
+        new_fav = models.FavoriteBrand(user_id=current_user.id, brand_name=brand_name)
         db.add(new_fav)
         db.commit()
         return {"message": f"Added {brand_name} to favorites", "is_favorite": True}
