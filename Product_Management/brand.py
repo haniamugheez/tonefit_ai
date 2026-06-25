@@ -450,7 +450,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 # Baaki imports (schemas, models, get_db, etc.) same rahenge
 
-# AWS S3 Client Setup (Yeh credentials aapki .env file mein hone chahiye)
+router = APIRouter(prefix="/brands", tags=["brands"])
+
 import os
 s3_client = boto3.client(
     's3',
