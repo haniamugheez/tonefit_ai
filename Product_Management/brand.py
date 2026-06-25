@@ -443,20 +443,34 @@
         
 #     return result
 
+# import boto3
+# from botocore.exceptions import NoCredentialsError
+# from fastapi import APIRouter, Depends
+# from sqlalchemy import text
+# from sqlalchemy.orm import Session
+# from typing import List
+# from Product_Management import schemas, models
+
+import os
 import boto3
 from botocore.exceptions import NoCredentialsError
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from typing import List
-from . import schemas, models
-from .database import get_db          # Assuming get_db is in database.py
+
+# Direct imports (since these files are in the same folder as brand.py)
+from . import schemas
+from . import models
+from .database import get_db
 from .auth import get_current_user
-# Baaki imports (schemas, models, get_db, etc.) same rahenge
+
+
+
+
 
 router = APIRouter(prefix="/brands", tags=["brands"])
 
-import os
 s3_client = boto3.client(
     's3',
     aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
