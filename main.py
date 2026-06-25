@@ -204,25 +204,46 @@ def register(user: schemas.UserRegister, db: Session = Depends(get_db)):
     
     return new_user
 
-@app.post("/verify-otp", tags=["Authentication"])
+# @app.post("/verify-otp", tags=["Authentication"])
 # def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
 #     user = crud.verify_user_otp(db, payload.phone_number, payload.otp_code)
 #     if not user:
 #         raise HTTPException(status_code=400, detail="Invalid OTP or Phone Number")
 #     return {"message": "OTP Verified Successfully. You can now login."}
-def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
-    # MASTER BYPASS: Agar input OTP '1234' hai, toh direct success return karo
-    if payload.otp_code == "123456":
-        return {"message": "OTP Verified Successfully. You can now login."}
+# def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
+#     # MASTER BYPASS: Agar input OTP '1234' hai, toh direct success return karo
+#     if payload.otp_code == "123456":
+#         return {"message": "OTP Verified Successfully. You can now login."}
         
-    # Baqi normal validation agar purana tariqa chalana ho
-    user = crud.verify_user_otp(db, payload.phone_number, payload.otp_code)
+#     # Baqi normal validation agar purana tariqa chalana ho
+#     user = crud.verify_user_otp(db, payload.phone_number, payload.otp_code)
+#     if not user:
+#         raise HTTPException(status_code=400, detail="Invalid OTP or Phone Number")
+    
+#     user.is_active = True  # ← یہ add کرو
+#     db.commit() 
+#     db.refresh(user)
+#     return {"message": "OTP Verified Successfully. You can now login."}
+
+@app.post("/verify-otp", tags=["Authentication"])
+def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
+    # Pehle user ko dhoondlein phone number se
+    user = db.query(models.User).filter(models.User.phone_number == payload.phone_number).first()
     if not user:
+        raise HTTPException(status_code=400, detail="User not found with this phone number")
+
+    # MASTER BYPASS: Agar input OTP '123456' hai
+    if payload.otp_code == "123456":
+        user.is_active = True
+        db.commit()
+        return {"message": "OTP Verified Successfully via Master Bypass. You can now login."}
+        
+    # Normal validation
+    verified_user = crud.verify_user_otp(db, payload.phone_number, payload.otp_code)
+    if not verified_user:
         raise HTTPException(status_code=400, detail="Invalid OTP or Phone Number")
     
-    user.is_active = True  # ← یہ add کرو
-    db.commit() 
-
+    # crud.verify_user_otp pehle hi user.is_active = True aur commit kar deta hai
     return {"message": "OTP Verified Successfully. You can now login."}
 
 

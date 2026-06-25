@@ -125,7 +125,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # Yeh line Swagger UI mein login button / authorize popup chalane ke liye zaroori hai
 # oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
 router = APIRouter(tags=["Authentication"])
 
