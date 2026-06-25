@@ -20,6 +20,7 @@ from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime, F
 from sqlalchemy.orm import relationship
 from Authentication.database import Base
 
+
 class User(Base):
     __tablename__ = "users"
 
@@ -165,12 +166,12 @@ class BrandReview(Base):
 
     user = relationship("User")
 
-class CheckoutDetails(BaseModel):
-    delivery_address: str
-    payment_method: str             # "Debit/Credit Card" ya "COD"
-    card_number: Optional[str] = None   # Optional taake COD par error na aaye
-    expiry_date: Optional[str] = None   # Optional (e.g., "12/28")
-    cvv: Optional[str] = None           # Optional (e.g., "123")
+# class CheckoutDetails(BaseModel):
+#     delivery_address: str
+#     payment_method: str             # "Debit/Credit Card" ya "COD"
+#     card_number: Optional[str] = None   # Optional taake COD par error na aaye
+#     expiry_date: Optional[str] = None   # Optional (e.g., "12/28")
+#     cvv: Optional[str] = None           # Optional (e.g., "123")
 
 class Notification(Base):
     __tablename__ = "notifications"

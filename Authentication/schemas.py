@@ -187,3 +187,11 @@ class ReviewCreate(BaseModel):
     brand_name: str
     rating: int
     comment: Optional[str] = None
+
+
+class CheckoutDetails(BaseModel):
+    delivery_address: str
+    payment_method: str             # "Debit/Credit Card" ya "COD"
+    card_number: Optional[str] = None   # Optional taake COD par error na aaye
+    expiry_date: Optional[str] = None   # Optional (e.g., "12/28")
+    cvv: Optional[str] = None           # Optional (e.g., "123")

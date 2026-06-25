@@ -246,7 +246,8 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # ✅ FIX 3: tokenUrl changed to "auth/login" so Swagger Authorize button works
 # The /auth/login endpoint below accepts form-data (which Swagger sends)
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
+# oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/swagger-login")
 
 router = APIRouter(tags=["Authentication"])
 
@@ -352,3 +353,4 @@ def login(
 
     access_token = create_access_token(data={"sub": user.email})
     return {"access_token": access_token, "token_type": "bearer"}
+

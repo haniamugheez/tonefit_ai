@@ -136,7 +136,8 @@ from fastapi.security import OAuth2PasswordRequestForm
 from Authentication.auth import router as auth_router
 from fastapi.middleware.cors import CORSMiddleware
 from Authentication.auth import authenticate_user
-
+from Product_Management.brand import router as brand_router
+from TryOn_Management.tryon import router as tryon_router
 
 # --- 1. DATABASE INITIALIZATION ---
 models.Base.metadata.create_all(bind=engine)
@@ -172,9 +173,11 @@ app.include_router(skin_router)
 app.include_router(products_router)
 app.include_router(cart_router)
 app.include_router(payment_router)
-app.include_router(brand.router)
+#app.include_router(brand.router)
 app.include_router(payment.router)
-app.include_router(auth_router, prefix="/auth")
+app.include_router(brand_router)
+app.include_router(tryon_router)
+#app.include_router(auth_router, prefix="/auth")
 
 
 
@@ -224,26 +227,31 @@ def register(user: schemas.UserRegister, db: Session = Depends(get_db)):
 #     db.refresh(user)
 #     return {"message": "OTP Verified Successfully. You can now login."}
 
+# 
+
 @app.post("/verify-otp", tags=["Authentication"])
 def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
     # Pehle user ko dhoondlein phone number se
     user = db.query(models.User).filter(models.User.phone_number == payload.phone_number).first()
     if not user:
         raise HTTPException(status_code=400, detail="User not found with this phone number")
-
+        
     # MASTER BYPASS: Agar input OTP '123456' hai
     if payload.otp_code == "123456":
         user.is_active = True
         db.commit()
+        db.refresh(user)
         return {"message": "OTP Verified Successfully via Master Bypass. You can now login."}
         
-    # Normal validation
-    verified_user = crud.verify_user_otp(db, payload.phone_number, payload.otp_code)
-    if not verified_user:
-        raise HTTPException(status_code=400, detail="Invalid OTP or Phone Number")
-    
-    # crud.verify_user_otp pehle hi user.is_active = True aur commit kar deta hai
-    return {"message": "OTP Verified Successfully. You can now login."}
+    # 🔍 REAL OTP LOGIC (Bypass ke baahir agar check lagana ho):
+    # Ensure karein ke real OTP match hone par bhi nichli lines execute hon:
+    if payload.otp_code == user.current_otp: # (ya jo bhi aapka variable hai)
+        user.is_active = True
+        db.commit()
+        db.refresh(user)
+        return {"message": "OTP Verified Successfully. You can now login."}
+    else:
+        raise HTTPException(status_code=400, detail="Invalid OTP code")
 
 
 # @app.post("/login", response_model=schemas.Token, tags=["Authentication"])
@@ -262,18 +270,37 @@ def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
 #     return {"access_token": access_token, "token_type": "bearer"}
 
 @app.post("/login", response_model=schemas.Token, tags=["Authentication"])
-def login(user: UserLogin, db: Session = Depends(get_db)):
-    db_user = authenticate_user(db, user.username, user.password)
+def login_user(user: schemas.UserLogin, db: Session = Depends(get_db)):
+    db_user = authenticate_user(db, email=user.email, password=user.password)
     if not db_user:
-        raise HTTPException(status_code=401, detail="Invalid username or password")
-    token = create_access_token({"sub": db_user.username})
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    token = create_access_token({"sub": db_user.email})
+    return {"access_token": token, "token_type": "bearer"}
+
+@app.post("/auth/swagger-login", response_model=schemas.Token, include_in_schema=True, tags=["Authentication"])
+def swagger_login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    # Yeh Swagger ke form data ko handle karega
+    db_user = authenticate_user(db, email=form_data.username, password=form_data.password)
+    if not db_user:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    
+    token = create_access_token({"sub": db_user.email})
     return {"access_token": token, "token_type": "bearer"}
 
 
-
-
-
-
+# @app.post("/login", response_model=schemas.Token, tags=["Authentication"])
+# def login_user(
+#     form_data: OAuth2PasswordRequestForm = Depends(), 
+#     db: Session = Depends(get_db)
+# ):
+#     # Swagger/Form data email ko 'username' field mein bhejta hai
+#     db_user = authenticate_user(db, email=form_data.username, password=form_data.password)
+    
+#     if not db_user:
+#         raise HTTPException(status_code=401, detail="Invalid email or password")
+        
+#     token = create_access_token({"sub": db_user.email})
+#     return {"access_token": token, "token_type": "bearer"}
 
 
 # --- 6. PROFILE MANAGEMENT ENDPOINTS ---

@@ -1,0 +1,9 @@
+{
+    "python.analysis.extraPaths": [
+        "./",
+        "./Product_Management"
+    ],
+    "python.analysis.diagnosticSeverityOverrides": {
+        "reportMissingImports": "none"
+    }
+}

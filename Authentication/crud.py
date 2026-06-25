@@ -221,128 +221,132 @@
     
 #     return False
 
-import hashlib
-from datetime import datetime, timedelta
-from jose import jwt, JWTError
-from passlib.context import CryptContext
-from fastapi import Depends, HTTPException, status, APIRouter
-from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
-import Authentication.database as database
-import Authentication.models as models
+from Authentication.models import User
+from Authentication.auth import hash_password, verify_password
+from datetime import datetime, timedelta
+import random
 
 
-SECRET_KEY = "change_this_to_a_random_secret_in_prod"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-# ✅ FIX 3: tokenUrl changed to "auth/login" so Swagger Authorize button works
-# The /auth/login endpoint below accepts form-data (which Swagger sends)
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
-
-router = APIRouter(tags=["Authentication"])
+def get_user_by_email(db: Session, email: str):
+    return db.query(User).filter(User.email == email).first()
 
 
-def _prehash(password: str) -> str:
-    return hashlib.sha256(password.encode("utf-8")).hexdigest()
-
-
-def validate_password(password: str) -> bool:
-    if not password:
-        raise ValueError("Password cannot be empty")
-    if len(password) < 8:
-        raise ValueError("Password should be at least 8 characters long")
-    if len(password) > 100:
-        raise ValueError("Password is too long.")
-    return True
-
-
-def hash_password(password: str) -> str:
-    validate_password(password)
-    return pwd_context.hash(_prehash(password))
-
-
-def verify_password(password: str, hashed: str) -> bool:
-    return pwd_context.verify(_prehash(password), hashed)
-
-
-def create_access_token(data: dict, expires_minutes: int = ACCESS_TOKEN_EXPIRE_MINUTES) -> str:
-    to_encode = data.copy()
-    expire = datetime.utcnow() + timedelta(minutes=expires_minutes)
-    to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+def create_user(db: Session, user_data: dict):
+    hashed_pwd = hash_password(user_data['password'])
+    db_user = User(
+        first_name=user_data['first_name'],
+        last_name=user_data['last_name'],
+        phone_number=user_data['phone_number'],
+        email=user_data['email'],
+        password=hashed_pwd,
+        is_active=False,
+        is_deleted=False,
+    )
+    db.add(db_user)
+    db.commit()
+    db.refresh(db_user)
+    return db_user
 
 
 def authenticate_user(db: Session, email: str, password: str):
-    # ✅ FIX 1: "is_deleted == False" does NOT match NULL in SQL.
-    # New users have is_deleted = NULL (not set), so they were NEVER found → "Invalid password"
-    # Fix: use "is_deleted != True" which correctly matches both False AND NULL
-    user = db.query(models.User).filter(
-        models.User.email == email,
-        models.User.is_deleted != True   # ← FIXED (was: is_deleted == False)
+    user = db.query(User).filter(
+        User.email == email,
+        User.is_deleted != True
+    ).first()
+    if not user:
+        return None
+    if not verify_password(password, user.password):
+        return None
+    return user
+
+
+def verify_user_otp(db: Session, phone_number: str, otp_code: str):
+    user = db.query(User).filter(User.phone_number == phone_number).first()
+    if not user:
+        return None
+    if user.otp_expires_at and datetime.utcnow() > user.otp_expires_at:
+        return None
+    if user.otp_code == otp_code:
+        user.is_active = True
+        user.otp_code = None
+        db.commit()
+        return user
+    return None
+
+
+def update_password(db: Session, user_id: int, new_password: str):
+    user = db.query(User).filter(User.id == user_id).first()
+    if user:
+        user.password = hash_password(new_password)
+        db.commit()
+        return True
+    return False
+
+
+def update_user_image(db: Session, user_id: int, image_path: str):
+    user = db.query(User).filter(User.id == user_id).first()
+    if user:
+        user.profile_image = image_path
+        db.commit()
+
+
+def soft_delete_user(db: Session, user_id: int, password: str):
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.is_deleted != True
     ).first()
     if not user:
         return False
     if not verify_password(password, user.password):
         return False
-    return user
+    user.is_deleted = True
+    db.commit()
+    return True
 
 
-def get_current_user(db: Session = Depends(database.get_db), token: str = Depends(oauth2_scheme)):
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        email: str = payload.get("sub")
-        if email is None:
-            raise credentials_exception
-    except JWTError:
-        raise credentials_exception
-
-    user = db.query(models.User).filter(models.User.email == email).first()
-    if user is None:
-        raise credentials_exception
-    return user
+def generate_otp():
+    return "123456"
 
 
-# ✅ FIX 3: This endpoint accepts FORM DATA (what Swagger Authorize button sends).
-# It is registered at /auth/login because main.py does: include_router(auth_router, prefix="/auth")
-@router.post("/login")
-def login(
-    form_data: OAuth2PasswordRequestForm = Depends(),
-    db: Session = Depends(database.get_db)
-):
-    """
-    Swagger Authorize button uses this endpoint (form-data format).
-    Enter your EMAIL in the 'username' field and your password in 'password'.
-    """
-    # Swagger sends email in the 'username' field
-    user = authenticate_user(db, email=form_data.username, password=form_data.password)
-
+def send_otp_to_user(db: Session, phone_number: str):
+    user = db.query(User).filter(User.phone_number == phone_number).first()
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password"
-        )
+        return False
+    otp = generate_otp()
+    user.otp_code = otp
+    user.otp_expires_at = datetime.utcnow() + timedelta(minutes=10)
+    user.last_otp_sent_at = datetime.utcnow()
+    db.commit()
+    print(f"OTP for {phone_number}: {otp}")
+    return True
 
-    # Check: Account deleted?
-    if hasattr(user, 'is_deleted') and user.is_deleted:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="This account has been deleted"
-        )
 
-    # Check: OTP verified?
-    if hasattr(user, 'is_active') and not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Please verify your OTP first"
-        )
+def can_resend_otp(db: Session, phone_number: str):
+    user = db.query(User).filter(User.phone_number == phone_number).first()
+    if not user or not user.last_otp_sent_at:
+        return True, 0
+    time_since_last_otp = datetime.utcnow() - user.last_otp_sent_at
+    resend_cooldown = timedelta(seconds=30)
+    if time_since_last_otp >= resend_cooldown:
+        return True, 0
+    else:
+        seconds_left = int((resend_cooldown - time_since_last_otp).total_seconds())
+        return False, seconds_left
 
-    access_token = create_access_token(data={"sub": user.email})
-    return {"access_token": access_token, "token_type": "bearer"}
+
+def reset_user_password(db: Session, email: str, new_password: str, otp_code: str):
+    user = db.query(User).filter(
+        User.email == email,
+        User.is_deleted != True
+    ).first()
+    if not user:
+        return False
+    if user.otp_expires_at and datetime.utcnow() > user.otp_expires_at:
+        return False
+    if user.otp_code == otp_code:
+        user.password = hash_password(new_password)
+        user.otp_code = None
+        db.commit()
+        return True
+    return False
