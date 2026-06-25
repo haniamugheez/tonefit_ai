@@ -461,11 +461,9 @@ from typing import List
 
 # Direct imports (since these files are in the same folder as brand.py)
 # Purane relative imports ko hata dein aur ye use karein:
-from Product_Management import schemas
-from Product_Management import models
-from Product_Management.database import get_db
-from Product_Management.auth import get_current_user
-
+from Authentication.database import get_db
+from Authentication import models, schemas
+from Authentication.auth import get_current_user 
 
 
 
