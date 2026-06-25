@@ -448,7 +448,10 @@ from botocore.exceptions import NoCredentialsError
 from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from typing import List
+from typing import list
+from . import schemas, models
+from .database import get_db          # Assuming get_db is in database.py
+from .auth import get_current_user
 # Baaki imports (schemas, models, get_db, etc.) same rahenge
 
 router = APIRouter(prefix="/brands", tags=["brands"])
