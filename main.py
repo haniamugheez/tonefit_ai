@@ -135,8 +135,7 @@ from Payment_Management import payment
 from fastapi.security import OAuth2PasswordRequestForm
 from Authentication.auth import router as auth_router
 from fastapi.middleware.cors import CORSMiddleware
-
-
+from Authentication.auth import authenticate_user
 
 
 # --- 1. DATABASE INITIALIZATION ---
@@ -320,7 +319,18 @@ def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
 #         "user_id": db_user.id
 #     }
 
-
+@app.post("/login", include_in_schema=False) # ← include_in_schema=False isko gayab kar dega!
+def login_for_swagger(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    user = authenticate_user(db, email=form_data.username, password=form_data.password)
+    
+    if not user:
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
+        
+    if hasattr(user, 'is_active') and not user.is_active:
+        raise HTTPException(status_code=403, detail="Please verify your OTP first")
+        
+    access_token = create_access_token(data={"sub": user.email})
+    return {"access_token": access_token, "token_type": "bearer"}
 
 
 

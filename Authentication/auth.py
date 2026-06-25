@@ -125,7 +125,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # Yeh line Swagger UI mein login button / authorize popup chalane ke liye zaroori hai
 # oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 
 router = APIRouter(tags=["Authentication"])
 
@@ -200,29 +200,29 @@ def get_current_user(db: Session = Depends(database.get_db), token: str = Depend
 #     return {"access_token": access_token, "token_type": "bearer"}
 
 # SWAGGER-COMPATIBLE LOGIN ENDPOINT (With OTP & Delete Validations)
-@router.post("/login")
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
-    user = authenticate_user(db, email=form_data.username, password=form_data.password)
+# @router.post("/login")
+# def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
+#     user = authenticate_user(db, email=form_data.username, password=form_data.password)
     
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, 
-            detail="Incorrect email or password"
-        )
+#     if not user:
+#         raise HTTPException(
+#             status_code=status.HTTP_401_UNAUTHORIZED, 
+#             detail="Incorrect email or password"
+#         )
     
-    # Check 1: Account Deleted to nahi hai?
-    if hasattr(user, 'is_deleted') and user.is_deleted:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, 
-            detail="This account has been deleted"
-        )
+#     # Check 1: Account Deleted to nahi hai?
+#     if hasattr(user, 'is_deleted') and user.is_deleted:
+#         raise HTTPException(
+#             status_code=status.HTTP_401_UNAUTHORIZED, 
+#             detail="This account has been deleted"
+#         )
 
-    # Check 2: OTP Verify ki hui hai?
-    if hasattr(user, 'is_active') and not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, 
-            detail="Please verify your OTP first"
-        )
+#     # Check 2: OTP Verify ki hui hai?
+#     if hasattr(user, 'is_active') and not user.is_active:
+#         raise HTTPException(
+#             status_code=status.HTTP_403_FORBIDDEN, 
+#             detail="Please verify your OTP first"
+#         )
         
-    access_token = create_access_token(data={"sub": user.email})
-    return {"access_token": access_token, "token_type": "bearer"}
+#     access_token = create_access_token(data={"sub": user.email})
+#     return {"access_token": access_token, "token_type": "bearer"}
