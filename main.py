@@ -319,7 +319,8 @@ def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
 #         "user_id": db_user.id
 #     }
 
-@app.post("/login", include_in_schema=False) # ← include_in_schema=False isko gayab kar dega!
+# include_in_schema ko hata diya taake dibba wapas nazar aaye!
+@app.post("/login", tags=["Authentication"]) 
 def login_for_swagger(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = authenticate_user(db, email=form_data.username, password=form_data.password)
     
