@@ -246,21 +246,28 @@ def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
     return {"message": "OTP Verified Successfully. You can now login."}
 
 
+# @app.post("/login", response_model=schemas.Token, tags=["Authentication"])
+# def login_user(user: schemas.UserLogin, db: Session = Depends(get_db)):
+#     db_user = authenticate_user(db, user.email, user.password)
+#     if not db_user:
+#         raise HTTPException(status_code=401, detail="Invalid email or password")
+    
+#     if hasattr(db_user, 'is_deleted') and db_user.is_deleted:
+#         raise HTTPException(status_code=401, detail="This account has been deleted")
+
+#     if not db_user.is_active:
+#         raise HTTPException(status_code=403, detail="Please verify your OTP first")
+    
+#     access_token = create_access_token(data={"sub": db_user.email})
+#     return {"access_token": access_token, "token_type": "bearer"}
+
 @app.post("/login", response_model=schemas.Token, tags=["Authentication"])
-def login_user(user: schemas.UserLogin, db: Session = Depends(get_db)):
-    db_user = authenticate_user(db, user.email, user.password)
+def login(user: UserLogin, db: Session = Depends(get_db)):
+    db_user = authenticate_user(db, user.username, user.password)
     if not db_user:
-        raise HTTPException(status_code=401, detail="Invalid email or password")
-    
-    if hasattr(db_user, 'is_deleted') and db_user.is_deleted:
-        raise HTTPException(status_code=401, detail="This account has been deleted")
-
-    if not db_user.is_active:
-        raise HTTPException(status_code=403, detail="Please verify your OTP first")
-    
-    access_token = create_access_token(data={"sub": db_user.email})
-    return {"access_token": access_token, "token_type": "bearer"}
-
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+    token = create_access_token({"sub": db_user.username})
+    return {"access_token": token, "token_type": "bearer"}
 
 
 
