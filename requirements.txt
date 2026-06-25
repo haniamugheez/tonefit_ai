@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+mediapipe
+opencv-python
+numpy
+easyocr
+langgraph

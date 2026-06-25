@@ -1,6 +1,6 @@
 import os
 import sys
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+# sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from datetime import datetime
 import numpy as np
 import cv2
@@ -16,11 +16,11 @@ from Authentication import models
 
 
 # 2. Correct import from file
-from TryOn_Managemnt import (
-    ensure_pose_model, garment_cutout, bake_shading, _PointSmoother,
-    _build_controls, _sample_controls, assemble_layer, match_lighting,
-    skin_mask, apply_occlusion, draw_contact_shadow, composite_over, POSE_PATH
-)
+# from AR_tryon import (
+#     ensure_pose_model, garment_cutout, bake_shading, _PointSmoother,
+#     _build_controls, _sample_controls, assemble_layer, match_lighting,
+#     skin_mask, apply_occlusion, draw_contact_shadow, composite_over, POSE_PATH
+# )
 
 import mediapipe as mp  # type: ignore
 from mediapipe.tasks import python as mp_python  # type: ignore
