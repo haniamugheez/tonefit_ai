@@ -448,7 +448,7 @@ from botocore.exceptions import NoCredentialsError
 from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from typing import list
+from typing import List
 from . import schemas, models
 from .database import get_db          # Assuming get_db is in database.py
 from .auth import get_current_user
@@ -486,7 +486,7 @@ def generate_presigned_url(s3_url: str) -> str:
         # Agar AWS keys ka koi maslah ho toh original URL hi bhej dein fallback ke liye
         return s3_url
 
-@router.get("/", response_model=list[schemas.BrandResponse])
+@router.get("/", response_model=List[schemas.BrandResponse])
 async def get_all_brands(
     db: Session = Depends(get_db), 
     current_user: models.User = Depends(get_current_user)
@@ -535,7 +535,7 @@ async def get_all_brands(
 
 
 # 2. GET FAVORITE BRANDS list
-@router.get("/favorites", response_model=list[schemas.BrandResponse])
+@router.get("/favorites", response_model=List[schemas.BrandResponse])
 async def get_favorite_brands(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     fav_entries = db.query(models.FavoriteBrand).filter(models.FavoriteBrand.user_id == current_user.id).all()
     result = []
