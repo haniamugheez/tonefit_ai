@@ -460,10 +460,11 @@ from sqlalchemy.orm import Session
 from typing import List
 
 # Direct imports (since these files are in the same folder as brand.py)
-from . import schemas
-from . import models
-from .database import get_db
-from .auth import get_current_user
+# Purane relative imports ko hata dein aur ye use karein:
+from Product_Management import schemas
+from Product_Management import models
+from Product_Management.database import get_db
+from Product_Management.auth import get_current_user
 
 
 
