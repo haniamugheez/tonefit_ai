@@ -492,7 +492,7 @@ def generate_presigned_url(s3_url: str) -> str:
         presigned_url = s3_client.generate_presigned_url(
             'get_object',
             Params={'Bucket': BUCKET_NAME, 'Key': object_key},
-            ExpiresIn=3600
+            ExpiresIn=604800
         )
         return presigned_url
     except Exception:
@@ -553,21 +553,32 @@ async def get_favorite_brands(db: Session = Depends(get_db), current_user: model
     fav_entries = db.query(models.FavoriteBrand).filter(models.FavoriteBrand.user_id == current_user.id).all()
     result = []
     
+ # 2. GET FAVORITE BRANDS list
+@router.get("/favorites", response_model=List[schemas.BrandResponse])
+async def get_favorite_brands(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    fav_entries = db.query(models.FavoriteBrand).filter(models.FavoriteBrand.user_id == current_user.id).all()
+    result = []
+    
     for entry in fav_entries:
         if entry.brand:  
-            # Brand entry name extraction with clean safe attribute checks
+            # Brand name extraction
             b_name = getattr(entry.brand, 'name', getattr(entry.brand, 'brand_name', ''))
             
-            # Sub-query to fetch image fallback from product table if brand metadata table lacks it
-            img_query = text("SELECT image_url FROM products WHERE brand_name = :b_name LIMIT 1")
+            # Sahi tareeqay se image fetch karna (Har brand ke liye filter lagana zaroori hai)
+            img_query = text("SELECT image_url FROM products WHERE brand_name = :b_name AND image_url IS NOT NULL LIMIT 1")
             img_row = db.execute(img_query, {"b_name": b_name}).fetchone()
-            real_url = img_row[0] if img_row and img_row[0] else "https://via.placeholder.com/150"
+            
+            # Agar image mili to wahi, warna placeholder
+            raw_url = img_row[0] if img_row else "https://via.placeholder.com/150"
+            
+            # Presigned URL function call karein (jo aapne pehle banaya tha)
+            secure_image_url = generate_presigned_url(raw_url)
 
             brand_data = schemas.BrandResponse(
                 id=entry.brand.id,
                 name=b_name,
                 description=f"Your premium favorited brand {b_name}",
-                image_url=real_url,
+                image_url=secure_image_url,
                 is_favorite=True
             )
             result.append(brand_data)
