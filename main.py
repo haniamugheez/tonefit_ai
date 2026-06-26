@@ -326,12 +326,23 @@ async def upload_profile_image(
     crud.update_user_image(db, current_user.id, web_path)
     return {"message": "Image uploaded successfully", "path": web_path}
 
+from datetime import datetime, timedelta
+
 @app.post("/forgot-password", tags=["Authentication"])
 def forgot_password(payload: schemas.ForgotPassword, db: Session = Depends(get_db)):
     user = crud.get_user_by_email(db, payload.email)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    return {"message": "OTP sent to your email (Use '1234' for testing)"}
+    
+    # 1. Static OTP save karein
+    user.otp_code = "123456" 
+    
+    # 2. Expiry time set karein (e.g., 10 minute baad)
+    user.otp_expires_at = datetime.utcnow() + timedelta(minutes=10)
+    
+    db.commit() # Database mein save karna zaroori hai!
+    
+    return {"message": "OTP sent to your email (Use '123456' for testing)"}
 
 @app.post("/reset-password", tags=["Authentication"])
 def reset_password(payload: schemas.ResetPassword, db: Session = Depends(get_db)):

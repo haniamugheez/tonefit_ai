@@ -236,6 +236,8 @@ from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 import Authentication.database as database
 import Authentication.models as models
+import bcrypt
+
 
 
 SECRET_KEY = "change_this_to_a_random_secret_in_prod"
@@ -252,28 +254,48 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/swagger-login")
 router = APIRouter(tags=["Authentication"])
 
 
-def _prehash(password: str) -> str:
-    return hashlib.sha256(password.encode("utf-8")).hexdigest()
+# def _prehash(password: str) -> str: --old code --
+#     return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
+
+# def validate_password(password: str) -> bool:
+#     if not password:
+#         raise ValueError("Password cannot be empty")
+#     if len(password) < 8:
+#         raise ValueError("Password should be at least 8 characters long")
+#     if len(password) > 100:
+#         raise ValueError("Password is too long.")
+#     return True
+
+def _prehash(password: str) -> bytes:
+    # SHA256 hex = 64 chars, bcrypt ki 72 byte limit se safely under
+    return hashlib.sha256(password.encode("utf-8")).hexdigest().encode("utf-8")
 
 def validate_password(password: str) -> bool:
     if not password:
         raise ValueError("Password cannot be empty")
     if len(password) < 8:
         raise ValueError("Password should be at least 8 characters long")
-    if len(password) > 100:
-        raise ValueError("Password is too long.")
+    # Bcrypt ki limit 72 hai, isliye 72 se zyada allow na karna hi behtar hai
+    if len(password) > 72:
+        raise ValueError("Password cannot be longer than 72 characters")
     return True
 
+# def hash_password(password: str) -> str:  --old code--
+#     validate_password(password)
+#     return pwd_context.hash(_prehash(password))
 
+
+# def verify_password(password: str, hashed: str) -> bool: --old code -- 
+#     return pwd_context.verify(_prehash(password), hashed)
+ 
 def hash_password(password: str) -> str:
     validate_password(password)
-    return pwd_context.hash(_prehash(password))
-
+    hashed = bcrypt.hashpw(_prehash(password), bcrypt.gensalt())
+    return hashed.decode("utf-8")
 
 def verify_password(password: str, hashed: str) -> bool:
-    return pwd_context.verify(_prehash(password), hashed)
-
+    return bcrypt.checkpw(_prehash(password), hashed.encode("utf-8"))
 
 def create_access_token(data: dict, expires_minutes: int = ACCESS_TOKEN_EXPIRE_MINUTES) -> str:
     to_encode = data.copy()
