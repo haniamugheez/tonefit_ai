@@ -239,7 +239,6 @@ import Authentication.models as models
 import bcrypt
 
 
-
 SECRET_KEY = "change_this_to_a_random_secret_in_prod"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
@@ -252,7 +251,6 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/swagger-login")
 
 router = APIRouter(tags=["Authentication"])
-
 
 # def _prehash(password: str) -> str: --old code --
 #     return hashlib.sha256(password.encode("utf-8")).hexdigest()
@@ -296,6 +294,8 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, hashed: str) -> bool:
     return bcrypt.checkpw(_prehash(password), hashed.encode("utf-8"))
+
+
 
 def create_access_token(data: dict, expires_minutes: int = ACCESS_TOKEN_EXPIRE_MINUTES) -> str:
     to_encode = data.copy()

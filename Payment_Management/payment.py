@@ -193,7 +193,7 @@ async def mark_all_notifications_as_read(db: Session = Depends(get_db), current_
     ).update({"is_read": True}, synchronize_session=False)
     
     db.commit()
-    return {"status": "Success", "message": "Saari notifications read mark ho chuki hain."}
+    return {"status": "Success", "message": "All notifications marked as read"}
 
 
 # =====================================================================

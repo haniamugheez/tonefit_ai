@@ -1,113 +1,3 @@
-# from fastapi import FastAPI, Depends, HTTPException
-# from sqlalchemy.orm import Session
-# from database import get_db, Base, engine
-# from schemas import UserRegister, UserLogin, Token
-# from crud import get_user_by_username, get_user_by_email, create_user, authenticate_user
-# from auth import create_access_token
-
-# # Ensure tables exist
-# Base.metadata.create_all(bind=engine)
-
-# app = FastAPI(title="FastAPI MySQL Auth")
-
-# @app.post("/register")
-# def register(user: UserRegister, db: Session = Depends(get_db)):
-#     if get_user_by_username(db, user.username):
-#         raise HTTPException(status_code=400, detail="Username already exists")
-#     if get_user_by_email(db, user.email):
-#         raise HTTPException(status_code=400, detail="Email already exists")
-#     create_user(db, user.username, user.email, user.password)
-#     return {"msg": "User registered successfully"}
-
-# @app.post("/login", response_model=Token)
-# def login(user: UserLogin, db: Session = Depends(get_db)):
-#     db_user = authenticate_user(db, user.username, user.password)
-#     if not db_user:
-#         raise HTTPException(status_code=401, detail="Invalid username or password")
-#     token = create_access_token({"sub": db_user.username})
-#     return {"access_token": token, "token_type": "bearer"}
-
-# 
-
-# from fastapi import FastAPI, Depends, HTTPException
-# from sqlalchemy.orm import Session
-# from database import get_db, Base, engine
-# from schemas import UserRegister, UserLogin, Token, UserOut
-# from crud import get_user_by_email, create_user, authenticate_user
-# from auth import create_access_token
-
-# # Tables create karein
-# Base.metadata.create_all(bind=engine)
-
-# app = FastAPI(title="ToneFit API")
-
-# @app.post("/register", response_model=UserOut)
-# def register(user: UserRegister, db: Session = Depends(get_db)):
-#     # 1. Check karein ke email pehle se toh nahi hai
-#     if get_user_by_email(db, user.email):
-#         raise HTTPException(status_code=400, detail="Email already registered")
-    
-#     # 2. User create karein
-#     new_user = create_user(
-#         db=db, 
-#         first_name=user.first_name,
-#         last_name=user.last_name,
-#         email=user.email,
-#         phone_number=user.phone_number,
-#         password=user.password
-#     )
-#     return new_user
-
-# @app.post("/login", response_model=Token)
-# def login_user(user: UserLogin, db: Session = Depends(get_db)):
-#     # 3. Authenticate user
-#     db_user = authenticate_user(db, user.email, user.password)
-#     if not db_user:
-#         raise HTTPException(status_code=401, detail="Invalid email or password")
-    
-#     # 4. Token create karein
-#     access_token = create_access_token(data={"sub": db_user.email})
-    
-#     # Return dictionary jo Token schema se match kare
-#     return {"access_token": access_token, "token_type": "bearer"}
-
-# from fastapi import FastAPI, Depends, HTTPException
-# from sqlalchemy.orm import Session
-# from database import get_db, Base, engine
-# from schemas import UserRegister, UserLogin, Token, UserOut
-# from crud import get_user_by_email, create_user, authenticate_user
-# from auth import create_access_token
-
-# Base.metadata.create_all(bind=engine)
-
-# app = FastAPI(title="ToneFit API")
-
-# @app.post("/register", response_model=UserOut)
-# def register(user: UserRegister, db: Session = Depends(get_db)):
-#     if get_user_by_email(db, user.email):
-#         raise HTTPException(status_code=400, detail="Email already registered")
-    
-#     new_user = create_user(
-#         db=db, 
-#         user_data={
-#             "first_name": user.first_name,
-#             "last_name": user.last_name,
-#             "email": user.email,
-#             "phone_number": user.phone_number,
-#             "password": user.password
-#         }
-#     )
-#     return new_user
-
-# @app.post("/login", response_model=Token)
-# def login_user(user: UserLogin, db: Session = Depends(get_db)):
-#     db_user = authenticate_user(db, user.email, user.password)
-#     if not db_user:
-#         raise HTTPException(status_code=401, detail="Invalid email or password")
-    
-#     access_token = create_access_token(data={"sub": db_user.email})
-#     return {"access_token": access_token, "token_type": "bearer"}
-
 ## -----------------------  FINAL CODE --------------------------------
 
 
@@ -206,29 +96,6 @@ def register(user: schemas.UserRegister, db: Session = Depends(get_db)):
     
     return new_user
 
-# @app.post("/verify-otp", tags=["Authentication"])
-# def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
-#     user = crud.verify_user_otp(db, payload.phone_number, payload.otp_code)
-#     if not user:
-#         raise HTTPException(status_code=400, detail="Invalid OTP or Phone Number")
-#     return {"message": "OTP Verified Successfully. You can now login."}
-# def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
-#     # MASTER BYPASS: Agar input OTP '1234' hai, toh direct success return karo
-#     if payload.otp_code == "123456":
-#         return {"message": "OTP Verified Successfully. You can now login."}
-        
-#     # Baqi normal validation agar purana tariqa chalana ho
-#     user = crud.verify_user_otp(db, payload.phone_number, payload.otp_code)
-#     if not user:
-#         raise HTTPException(status_code=400, detail="Invalid OTP or Phone Number")
-    
-#     user.is_active = True  # ← یہ add کرو
-#     db.commit() 
-#     db.refresh(user)
-#     return {"message": "OTP Verified Successfully. You can now login."}
-
-# 
-
 @app.post("/verify-otp", tags=["Authentication"])
 def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
     # Pehle user ko dhoondlein phone number se
@@ -253,22 +120,6 @@ def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
     else:
         raise HTTPException(status_code=400, detail="Invalid OTP code")
 
-
-# @app.post("/login", response_model=schemas.Token, tags=["Authentication"])
-# def login_user(user: schemas.UserLogin, db: Session = Depends(get_db)):
-#     db_user = authenticate_user(db, user.email, user.password)
-#     if not db_user:
-#         raise HTTPException(status_code=401, detail="Invalid email or password")
-    
-#     if hasattr(db_user, 'is_deleted') and db_user.is_deleted:
-#         raise HTTPException(status_code=401, detail="This account has been deleted")
-
-#     if not db_user.is_active:
-#         raise HTTPException(status_code=403, detail="Please verify your OTP first")
-    
-#     access_token = create_access_token(data={"sub": db_user.email})
-#     return {"access_token": access_token, "token_type": "bearer"}
-
 @app.post("/login", response_model=schemas.Token, tags=["Authentication"])
 def login_user(user: schemas.UserLogin, db: Session = Depends(get_db)):
     db_user = authenticate_user(db, email=user.email, password=user.password)
@@ -286,21 +137,6 @@ def swagger_login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session 
     
     token = create_access_token({"sub": db_user.email})
     return {"access_token": token, "token_type": "bearer"}
-
-
-# @app.post("/login", response_model=schemas.Token, tags=["Authentication"])
-# def login_user(
-#     form_data: OAuth2PasswordRequestForm = Depends(), 
-#     db: Session = Depends(get_db)
-# ):
-#     # Swagger/Form data email ko 'username' field mein bhejta hai
-#     db_user = authenticate_user(db, email=form_data.username, password=form_data.password)
-    
-#     if not db_user:
-#         raise HTTPException(status_code=401, detail="Invalid email or password")
-        
-#     token = create_access_token({"sub": db_user.email})
-#     return {"access_token": token, "token_type": "bearer"}
 
 
 # --- 6. PROFILE MANAGEMENT ENDPOINTS ---
@@ -325,6 +161,7 @@ async def upload_profile_image(
     web_path = f"/static/profile_pics/{file_name}"
     crud.update_user_image(db, current_user.id, web_path)
     return {"message": "Image uploaded successfully", "path": web_path}
+
 
 from datetime import datetime, timedelta
 
