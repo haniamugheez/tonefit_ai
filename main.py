@@ -28,6 +28,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from Authentication.auth import authenticate_user
 from Product_Management.brand import router as brand_router
 from TryOn_Management.tryon import router as tryon_router
+from Payment_Management import payment
 
 # --- 1. DATABASE INITIALIZATION ---
 models.Base.metadata.create_all(bind=engine)
@@ -67,6 +68,7 @@ app.include_router(payment_router)
 app.include_router(payment.router)
 app.include_router(brand_router)
 app.include_router(tryon_router)
+app.include_router(payment.router)
 #app.include_router(auth_router, prefix="/auth")
 
 
