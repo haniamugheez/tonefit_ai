@@ -96,7 +96,7 @@ async def process_checkout(details: CheckoutDetails, db: Session = Depends(get_d
         if not details.card_number or not details.expiry_date or not details.cvv:
             raise HTTPException(
                 status_code=400, 
-                detail="Debit/Credit Card details fill karna lazmi hain."
+                detail="Debit/Credit Please full up the detail of card."
             )
 
     # iii. Main Order generate karein (Address aur Payment Method save karne ke liye)
@@ -139,10 +139,10 @@ async def process_checkout(details: CheckoutDetails, db: Session = Depends(get_d
         is_rec = getattr(product_details, 'is_recommended', False)
         
         if is_rec:
-            notif_msg = f"Aap ke recommended items mein se {product_details.brand_name} ka product buy ho gaya hai!"
+            notif_msg = f"Yours recommended items {product_details.brand_name} Product is successfully purchased!"
             notif_title = "Recommended Product Purchased ✨"
         else:
-            notif_msg = f"Brand {product_details.brand_name} ka product successfully buy ho gaya hai!"
+            notif_msg = f"Brand {product_details.brand_name} Product is successfully purchased!"
             notif_title = "Brand Product Purchased 🛍️"
 
         # Notification table mein store karna
@@ -265,7 +265,7 @@ async def submit_brand_review(review: ReviewCreate, db: Session = Depends(get_db
     if not has_delivered_order:
         raise HTTPException(
             status_code=400, 
-            detail="Aap review sirf tabhi de sakty hain jab aapka order successfully Delivered ho chuka ho."
+            detail="You can only review brands for orders that have been delivered."
         )
 
     new_review = models.BrandReview(
