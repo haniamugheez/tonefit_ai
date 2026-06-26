@@ -52,6 +52,7 @@ from Authentication.auth import get_current_user
 from Authentication import models
 from pydantic import BaseModel
 from datetime import datetime
+import stripe
 
 router = APIRouter(prefix="/payment", tags=["Payment & Checkout"])
 
@@ -278,3 +279,32 @@ async def submit_brand_review(review: ReviewCreate, db: Session = Depends(get_db
     db.commit()
     
     return {"status": "Review Submitted", "message": f"Thank you for reviewing {review.brand_name}!"}
+
+@router.post("/create-intent")
+async def create_payment_intent(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    # 1. Cart se total amount calculate karein
+    cart_items = db.query(models.Cart).filter(models.Cart.user_id == current_user.id).all()
+    if not cart_items:
+        raise HTTPException(status_code=400, detail="Cart is empty")
+
+    total_amount = 0
+    for item in cart_items:
+        product = db.query(models.Product).filter(models.Product.id == item.product_id).first()
+        if product:
+            total_amount += (product.price * item.quantity)
+
+    # Stripe amount paisa mein leta hai (e.g., 100 PKR = 10000 paisa)
+    amount_in_paisa = int(total_amount * 100)
+
+    try:
+        # 2. PaymentIntent create karein
+        intent = stripe.PaymentIntent.create(
+            amount=amount_in_paisa,
+            currency='pkr',
+            automatic_payment_methods={"enabled": True},
+        )
+        return {
+            "client_secret": intent.client_secret
+        }
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))

@@ -479,24 +479,47 @@ s3_client = boto3.client(
 
 BUCKET_NAME = "awstonefitai"
 
+# def generate_presigned_url(s3_url: str) -> str:
+#     """S3 full URL se key nikal kar 1 ghante ke liye signed URL banata hai"""
+#     if not s3_url or "amazonaws.com/" not in s3_url:
+#         return s3_url or "https://via.placeholder.com/150"
+    
+#     try:
+#         # URL se object key extract karna (e.g., "Party_Wear/dress.jpg")
+#         object_key = s3_url.split("amazonaws.com/")[-1]
+        
+#         # 3600 seconds (1 hour) ke liye temporary access link generate hoga
+#         presigned_url = s3_client.generate_presigned_url(
+#             'get_object',
+#             Params={'Bucket': BUCKET_NAME, 'Key': object_key},
+#             ExpiresIn=604800
+#         )
+#         return presigned_url
+#     except Exception:
+#         # Agar AWS keys ka koi maslah ho toh original URL hi bhej dein fallback ke liye
+#         return s3_url
+
+
 def generate_presigned_url(s3_url: str) -> str:
-    """S3 full URL se key nikal kar 1 ghante ke liye signed URL banata hai"""
+    # YE LINE ADD KAREIN
+    print(f"DEBUG: Processing URL: {s3_url}") 
+    
     if not s3_url or "amazonaws.com/" not in s3_url:
         return s3_url or "https://via.placeholder.com/150"
     
     try:
-        # URL se object key extract karna (e.g., "Party_Wear/dress.jpg")
-        object_key = s3_url.split("amazonaws.com/")[-1]
+        object_key = s3_url.split("amazonaws.com/")[-1].lstrip('/')
+        # YE LINE BHI ADD KAREIN
+        print(f"DEBUG: Generated Key: {object_key}") 
         
-        # 3600 seconds (1 hour) ke liye temporary access link generate hoga
         presigned_url = s3_client.generate_presigned_url(
             'get_object',
             Params={'Bucket': BUCKET_NAME, 'Key': object_key},
             ExpiresIn=604800
         )
         return presigned_url
-    except Exception:
-        # Agar AWS keys ka koi maslah ho toh original URL hi bhej dein fallback ke liye
+    except Exception as e:
+        print(f"ERROR: {e}") # Agar error aaya toh yahan dikh jayega
         return s3_url
 
 @router.get("/", response_model=List[schemas.BrandResponse])
