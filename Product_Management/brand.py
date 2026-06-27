@@ -645,15 +645,6 @@ async def get_all_brands(
 #             print(f"Skipping entry: FavoriteBrand ID {entry.id} has no linked brand.")
             
 #     return result
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
-from sqlalchemy import text
-from typing import List
-from Authentication import schemas  # ya sirf 'import schemas'
-from Authentication import models
-import database# Apne imports check kar lein
-
-router = APIRouter()
 
 @router.get("/favorites", response_model=List[schemas.BrandResponse])
 async def get_favorite_brands(
