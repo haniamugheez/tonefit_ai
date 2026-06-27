@@ -119,12 +119,14 @@ async def process_checkout(
         if not product_details:
             raise HTTPException(
                 status_code=404,
-                detail=f"Product ID {item.product_id} not found in catalog."
+                detail=f"Product ID {item.product_id} not found."
             )
 
-        item_subtotal = product_details.price * item.quantity
+        # ✅ String se float banao (comma remove karo)
+        clean_price = float(str(product_details.price).replace(',', '').strip())
+        item_subtotal = clean_price * item.quantity
         total_amount += item_subtotal
-        cart_with_products.append((item, product_details, item_subtotal))
+        cart_with_products.append((item, product_details, item_subtotal, clean_price))
 
     # ✅ FIX 2: Order mein total_amount save karo
     new_order = models.Order(
@@ -132,20 +134,20 @@ async def process_checkout(
         delivery_address=details.delivery_address,
         payment_method=details.payment_method,
         status="Pending",
-        total_amount=total_amount  # ← PEHLE MISSING THA
+        total_amount=total_amount
     )
     db.add(new_order)
     db.flush()
 
     # ✅ FIX 3: Har item ka subtotal bhi save karo
-    for item, product_details, item_subtotal in cart_with_products:
+    for item, product_details, item_subtotal, clean_price in cart_with_products:
         order_item = models.OrderItems(
             order_id=new_order.id,
             product_id=item.product_id,
             size=item.size,
             quantity=item.quantity,
-            price=product_details.price,
-            subtotal=item_subtotal,  # ← PEHLE MISSING THA
+            price=clean_price,       # ✅ Clean float price
+            subtotal=item_subtotal,  # ✅ Sahi subtotal
             main_category=product_details.main_category,
             sub_category=product_details.sub_category,
             brand_name=product_details.brand_name

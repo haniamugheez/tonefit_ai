@@ -701,14 +701,23 @@ async def get_favorite_brands(
 
 # 3. GET PRODUCTS BY BRAND
 @router.get("/{brand_name}/products")
-async def get_products_by_brand(brand_name: str, db: Session = Depends(get_db)):
+async def get_products_by_brand(
+    brand_name: str, 
+    db: Session = Depends(get_db)
+):
     query = text("SELECT * FROM products WHERE brand_name = :b_name")
     products = db.execute(query, {"b_name": brand_name}).fetchall()
     
     if not products:
         raise HTTPException(status_code=404, detail="No products found for this brand")
-        
-    return [dict(row._mapping) for row in products]
+    
+    result = []
+    for row in products:
+        product_dict = dict(row._mapping)
+        product_dict['image_url'] = generate_presigned_url(product_dict.get('image_url', ''))
+        result.append(product_dict)
+    
+    return result
 
 
 # 4. TOGGLE FAVORITE BRAND (Direct click from UI or cards seamlessly supported)
