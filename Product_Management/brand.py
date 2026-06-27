@@ -649,7 +649,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from typing import List
-import schemas, models, database # Apne imports check kar lein
+from Authentication import schemas  # ya sirf 'import schemas'
+from Authentication import models
+import database# Apne imports check kar lein
 
 router = APIRouter()
 
