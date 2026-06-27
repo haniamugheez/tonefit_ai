@@ -309,7 +309,7 @@ async def update_order_status(order_id: int, new_status: str, db: Session = Depe
     
 #     return {"status": "Review Submitted", "message": f"Thank you for reviewing {review.brand_name}!"}
 
-@router.post("/submit-review")
+@router.post("/submit-review", operation_id="submit_product_review_custom")
 async def submit_product_review(review: ReviewCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     # 1. Check karein kya user ne ye specific product khareeda aur deliver hua?
     has_purchased_product = db.query(models.OrderItems).join(models.Order).filter(

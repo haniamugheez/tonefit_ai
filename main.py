@@ -64,12 +64,10 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(skin_router)
 app.include_router(products_router)
 app.include_router(cart_router)
-app.include_router(payment_router)
 #app.include_router(brand.router)
 app.include_router(payment.router)
 app.include_router(brand_router)
 app.include_router(tryon_router)
-app.include_router(payment.router)
 #app.include_router(auth_router, prefix="/auth")
 
 

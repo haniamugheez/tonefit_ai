@@ -608,43 +608,99 @@ async def get_all_brands(
             
 #     return result
 
-@router.get("/favorites", response_model=List[schemas.BrandResponse])
-async def get_favorite_brands(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    fav_entries = db.query(models.FavoriteBrand).filter(models.FavoriteBrand.user_id == current_user.id).all()
-    result = []
+# @router.get("/favorites", response_model=List[schemas.BrandResponse])
+# async def get_favorite_brands(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+#     fav_entries = db.query(models.FavoriteBrand).filter(models.FavoriteBrand.user_id == current_user.id).all()
+#     result = []
     
-    for entry in fav_entries:
-        # Check: Kya relationship exist karti hai?
-        if entry.brand:
-            try:
-                # Brand details
-                b_name = getattr(entry.brand, 'name', getattr(entry.brand, 'brand_name', 'Unknown'))
-                b_id = entry.brand.id
+#     for entry in fav_entries:
+#         # Check: Kya relationship exist karti hai?
+#         if entry.brand:
+#             try:
+#                 # Brand details
+#                 b_name = getattr(entry.brand, 'name', getattr(entry.brand, 'brand_name', 'Unknown'))
+#                 b_id = entry.brand.id
                 
-                # Image fetch karna
-                img_query = text("SELECT image_url FROM products WHERE brand_name = :b_name AND image_url IS NOT NULL LIMIT 1")
-                img_row = db.execute(img_query, {"b_name": b_name}).fetchone()
-                raw_url = img_row[0] if img_row else "https://via.placeholder.com/150"
+#                 # Image fetch karna
+#                 img_query = text("SELECT image_url FROM products WHERE brand_name = :b_name AND image_url IS NOT NULL LIMIT 1")
+#                 img_row = db.execute(img_query, {"b_name": b_name}).fetchone()
+#                 raw_url = img_row[0] if img_row else "https://via.placeholder.com/150"
                 
-                secure_image_url = generate_presigned_url(raw_url)
+#                 secure_image_url = generate_presigned_url(raw_url)
 
-                # Schema creation
-                brand_data = schemas.BrandResponse(
-                    id=b_id,
-                    name=b_name,
-                    description=f"Your premium favorited brand {b_name}",
-                    image_url=secure_image_url,
-                    is_favorite=True
-                )
-                result.append(brand_data)
-            except Exception as e:
-                print(f"Error processing brand entry: {e}")
-                continue # Agar koi error aaye to sirf us entry ko skip kar dein, API crash na kare
-        else:
-            # Agar brand null hai to print kar ke check karein ke kaunsi ID masla kar rahi hai
-            print(f"Skipping entry: FavoriteBrand ID {entry.id} has no linked brand.")
+#                 # Schema creation
+#                 brand_data = schemas.BrandResponse(
+#                     id=b_id,
+#                     name=b_name,
+#                     description=f"Your premium favorited brand {b_name}",
+#                     image_url=secure_image_url,
+#                     is_favorite=True
+#                 )
+#                 result.append(brand_data)
+#             except Exception as e:
+#                 print(f"Error processing brand entry: {e}")
+#                 continue # Agar koi error aaye to sirf us entry ko skip kar dein, API crash na kare
+#         else:
+#             # Agar brand null hai to print kar ke check karein ke kaunsi ID masla kar rahi hai
+#             print(f"Skipping entry: FavoriteBrand ID {entry.id} has no linked brand.")
             
-    return result
+#     return result
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from sqlalchemy import text
+from typing import List
+import schemas, models, database # Apne imports check kar lein
+
+router = APIRouter()
+
+@router.get("/favorites", response_model=List[schemas.BrandResponse])
+async def get_favorite_brands(
+    db: Session = Depends(database.get_db), 
+    current_user: models.User = Depends(get_current_user)
+):
+    try:
+        # 1. Fetch favorites
+        fav_entries = db.query(models.FavoriteBrand).filter(
+            models.FavoriteBrand.user_id == current_user.id
+        ).all()
+        
+        result = []
+        
+        # 2. Process entries
+        for entry in fav_entries:
+            if entry.brand:
+                try:
+                    # Brand Name extraction
+                    b_name = getattr(entry.brand, 'name', getattr(entry.brand, 'brand_name', 'Unknown'))
+                    
+                    # Image URL extraction using scalar() for safety
+                    img_query = text("SELECT image_url FROM products WHERE brand_name = :b_name AND image_url IS NOT NULL LIMIT 1")
+                    raw_url = db.execute(img_query, {"b_name": b_name}).scalar()
+                    
+                    # Default image agar DB mein na mile
+                    image_to_use = generate_presigned_url(raw_url) if raw_url else "https://via.placeholder.com/150"
+                    
+                    # Create object
+                    brand_data = schemas.BrandResponse(
+                        id=entry.brand.id,
+                        name=b_name,
+                        description=f"Your premium favorited brand {b_name}",
+                        image_url=image_to_use,
+                        is_favorite=True
+                    )
+                    result.append(brand_data)
+                    
+                except Exception as e:
+                    print(f"Error in loop: {e}")
+                    continue
+        
+        # 3. Agar kuch na mile toh empty list return hogi, jo ki valid hai
+        return result
+
+    except Exception as e:
+        print(f"Global error in favorites: {e}")
+        # Server error ke bajaye empty list bhej dein taake app crash na ho
+        return []
 
 # 3. GET PRODUCTS BY BRAND
 @router.get("/{brand_name}/products")
