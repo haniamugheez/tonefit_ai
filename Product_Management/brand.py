@@ -500,34 +500,38 @@ BUCKET_NAME = "awstonefitai"
 #         return s3_url
 
 
+BUCKET_NAME = "awstonefitai"
+
 def generate_presigned_url(s3_url: str) -> str:
-    # YE LINE ADD KAREIN
-    print(f"DEBUG: Processing URL: {s3_url}") 
-    
+    print(f"DEBUG: Processing URL: {s3_url}")
+   
+    # ✅ FIX #1: Plain string, koi markdown nahi
     if not s3_url or "amazonaws.com/" not in s3_url:
         return s3_url or "https://via.placeholder.com/150"
-    
+   
     try:
+        # ✅ FIX #2: Correct split
         object_key = s3_url.split("amazonaws.com/")[-1].lstrip('/')
-        # YE LINE BHI ADD KAREIN
-        print(f"DEBUG: Generated Key: {object_key}") 
-        
+        print(f"DEBUG: Extracted Key: {object_key}")
+       
         presigned_url = s3_client.generate_presigned_url(
             'get_object',
             Params={'Bucket': BUCKET_NAME, 'Key': object_key},
             ExpiresIn=604800
         )
+        print(f"DEBUG: Presigned URL generated ✅")
         return presigned_url
     except Exception as e:
-        print(f"ERROR: {e}") # Agar error aaya toh yahan dikh jayega
+        print(f"ERROR generating presigned URL: {e}")
         return s3_url
+
 
 @router.get("/", response_model=List[schemas.BrandResponse])
 async def get_all_brands(
-    db: Session = Depends(get_db), 
+    db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    # Advanced Raw SQL Query
+    # ✅ FIX #3: Clean SQL — koi markdown column names nahi
     sql_query = text("""
         SELECT p1.brand_name, p1.image_url, p1.name as product_name
         FROM products p1
@@ -539,35 +543,35 @@ async def get_all_brands(
         ) p2 ON p1.id = p2.min_id
         LIMIT 4
     """)
-    
+
     brand_rows = db.execute(sql_query).fetchall()
-    
-    # User ke favorited brands nikalen
+
     fav_brand_ids = db.query(models.FavoriteBrand.brand_id).filter(
         models.FavoriteBrand.user_id == current_user.id
     ).all()
     fav_brand_ids = [f[0] for f in fav_brand_ids]
-    
+
     result = []
     for row in brand_rows:
-        b_name = row[0]        # brand_name
-        raw_s3_url = row[1]    # image_url (Jo 403 de raha tha)
-        
-        # Ab hum is private S3 URL ko signed URL mein convert karenge
+        b_name = row[0]
+        raw_s3_url = row[1]
+
         secure_image_url = generate_presigned_url(raw_s3_url)
-        
+
         assigned_id = abs(hash(b_name)) % 10000
-        
+
         brand_data = schemas.BrandResponse(
             id=assigned_id,
             name=b_name,
             description=f"Trending collection from {b_name}",
-            image_url=secure_image_url,  # Ab yeh temporary working token wala link jayega
+            image_url=secure_image_url,
             is_favorite=assigned_id in fav_brand_ids
         )
         result.append(brand_data)
-        
+
     return result
+
+
 
 
 # 2. GET FAVORITE BRANDS list

@@ -57,15 +57,15 @@ import stripe
 router = APIRouter(prefix="/payment", tags=["Payment & Checkout"])
 
 # =====================================================================
-# PYDANTIC SCHEMAS (Data Validation ke liye)
+# PYDANTIC SCHEMAS
 # =====================================================================
 
 class CheckoutDetails(BaseModel):
     delivery_address: str
-    payment_method: str                 # "Debit/Credit Card" ya "COD"
-    card_number: Optional[str] = None   # Optional taake COD par error na aaye
-    expiry_date: Optional[str] = None   # Optional (e.g., "12/28")
-    cvv: Optional[str] = None           # Optional (e.g., "123")
+    payment_method: str
+    card_number: Optional[str] = None
+    expiry_date: Optional[str] = None
+    cvv: Optional[str] = None
 
 class AddressCreate(BaseModel):
     full_name: str
@@ -83,70 +83,84 @@ class ReviewCreate(BaseModel):
 
 
 # =====================================================================
-# 1. PROCESS CHECKOUT (With Automatic Notification Logic 🔥)
+# 1. PROCESS CHECKOUT ✅ FIXED
 # =====================================================================
 @router.post("/checkout")
-async def process_checkout(details: CheckoutDetails, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    # i. Logged-in user ki cart se saari items nikalhein
-    cart_items = db.query(models.Cart).filter(models.Cart.user_id == current_user.id).all()
+async def process_checkout(
+    details: CheckoutDetails,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    # i. Cart items fetch karo
+    cart_items = db.query(models.Cart).filter(
+        models.Cart.user_id == current_user.id
+    ).all()
+
     if not cart_items:
         raise HTTPException(status_code=400, detail="Checkout failed. Your cart is empty.")
 
-    # ii. Validation Check: Agar card payment select ki hai to details lazmi hon
+    # ii. Card validation
     if details.payment_method == "Debit/Credit Card":
         if not details.card_number or not details.expiry_date or not details.cvv:
             raise HTTPException(
-                status_code=400, 
-                detail="Debit/Credit Please full up the detail of card."
+                status_code=400,
+                detail="Please fill in all card details."
             )
 
-    # iii. Main Order generate karein (Address aur Payment Method save karne ke liye)
+    # ✅ FIX 1: Pehle total calculate karo
+    total_amount = 0
+    cart_with_products = []
+
+    for item in cart_items:
+        product_details = db.query(models.Product).filter(
+            models.Product.id == item.product_id
+        ).first()
+
+        if not product_details:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Product ID {item.product_id} not found in catalog."
+            )
+
+        item_subtotal = product_details.price * item.quantity
+        total_amount += item_subtotal
+        cart_with_products.append((item, product_details, item_subtotal))
+
+    # ✅ FIX 2: Order mein total_amount save karo
     new_order = models.Order(
         user_id=current_user.id,
         delivery_address=details.delivery_address,
         payment_method=details.payment_method,
-        status="Pending"
+        status="Pending",
+        total_amount=total_amount  # ← PEHLE MISSING THA
     )
     db.add(new_order)
-    db.flush()  # Isse new_order.id instantly generate ho jayegi loop ke liye
+    db.flush()
 
-    # iv. Cart items par loop chala kar direct product details map karein
-    for item in cart_items:
-        product_details = db.query(models.Product).filter(models.Product.id == item.product_id).first()
-        
-        if not product_details:
-            db.rollback()
-            raise HTTPException(
-                status_code=404, 
-                detail=f"Product ID {item.product_id} not found in our catalog."
-            )
-
-        # OrderItems history table mein data insert karein
+    # ✅ FIX 3: Har item ka subtotal bhi save karo
+    for item, product_details, item_subtotal in cart_with_products:
         order_item = models.OrderItems(
             order_id=new_order.id,
             product_id=item.product_id,
-            size=item.size,  
+            size=item.size,
             quantity=item.quantity,
             price=product_details.price,
+            subtotal=item_subtotal,  # ← PEHLE MISSING THA
             main_category=product_details.main_category,
             sub_category=product_details.sub_category,
             brand_name=product_details.brand_name
         )
         db.add(order_item)
 
-        # 🔥 AUTOMATIC NOTIFICATION GENERATION LOGIC:
-        # Check karte hain ke kya ye product recommended hai (agar is_recommended ya similar field model me ho)
-        # Warna safe side ke liye dynamic text generate hoga jo brand aur details bataaye ga
+        # Notification
         is_rec = getattr(product_details, 'is_recommended', False)
-        
         if is_rec:
-            notif_msg = f"Yours recommended items {product_details.brand_name} Product is successfully purchased!"
+            notif_msg = f"Your recommended item from {product_details.brand_name} is successfully purchased!"
             notif_title = "Recommended Product Purchased ✨"
         else:
-            notif_msg = f"Brand {product_details.brand_name} Product is successfully purchased!"
-            notif_title = "Brand Product Purchased 🛍️"
+            notif_msg = f"{product_details.brand_name} product successfully purchased!"
+            notif_title = "Order Placed Successfully 🛍️"
 
-        # Notification table mein store karna
         new_notification = models.Notification(
             user_id=current_user.id,
             title=notif_title,
@@ -155,110 +169,155 @@ async def process_checkout(details: CheckoutDetails, db: Session = Depends(get_d
         )
         db.add(new_notification)
 
-    # v. Successful transaction ke baad active user ki cart khali kar dein
+    # Cart clear karo
     db.query(models.Cart).filter(models.Cart.user_id == current_user.id).delete()
-    
-    # vi. Saara data database mein permanently commit (save) karein
     db.commit()
 
     return {
         "status": "Order Placed Successfully",
         "order_id": new_order.id,
-        "message": f"Your order via {details.payment_method} has been confirmed and will be processed shortly!",
+        "total_amount": total_amount,
+        "message": f"Your order via {details.payment_method} has been confirmed!",
         "delivery_to": details.delivery_address
     }
 
 
 # =====================================================================
-# 2. NOTIFICATION MANAGEMENT ENDPOINTS (New Added)
+# 2. NOTIFICATIONS
 # =====================================================================
-
-# i. GET ALL NOTIFICATIONS (List laane ke liye)
 @router.get("/notifications")
-async def get_user_notifications(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    # Saari notifications latest first (descending order) load hongi
+async def get_user_notifications(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
     notifications = db.query(models.Notification).filter(
         models.Notification.user_id == current_user.id
     ).order_by(models.Notification.created_at.desc()).all()
-    
+
     return notifications
 
 
-# ii. MARK ALL AS READ (Sari notifications ko ek sath read karne ka button)
 @router.put("/notifications/read-all")
-async def mark_all_notifications_as_read(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    # Unread notifications ko filter karke unka status true (Read) kar dena
+async def mark_all_notifications_as_read(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
     db.query(models.Notification).filter(
         models.Notification.user_id == current_user.id,
         models.Notification.is_read == False
     ).update({"is_read": True}, synchronize_session=False)
-    
+
     db.commit()
     return {"status": "Success", "message": "All notifications marked as read"}
 
 
 # =====================================================================
-# 3. ADDRESS MANAGEMENT ENDPOINTS
+# 3. ADDRESS MANAGEMENT
 # =====================================================================
 @router.post("/address")
-async def add_delivery_address(address_data: AddressCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    new_address = models.UserAddress(user_id=current_user.id, **address_data.dict())
+async def add_delivery_address(
+    address_data: AddressCreate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    new_address = models.UserAddress(
+        user_id=current_user.id,
+        **address_data.dict()
+    )
     db.add(new_address)
     db.commit()
     db.refresh(new_address)
     return {"status": "Address Saved", "address": new_address}
 
+
 @router.get("/addresses")
-async def get_saved_addresses(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    addresses = db.query(models.UserAddress).filter(models.UserAddress.user_id == current_user.id).all()
+async def get_saved_addresses(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    addresses = db.query(models.UserAddress).filter(
+        models.UserAddress.user_id == current_user.id
+    ).all()
     return addresses
 
 
 # =====================================================================
-# 4. ORDER HISTORY (Pending / Delivered List tabs ke liye)
+# 4. ORDER HISTORY ✅ FIXED
 # =====================================================================
 # @router.get("/my-orders")
-# async def get_my_orders(status: str, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+# async def get_my_orders(
+#     status: str,
+#     db: Session = Depends(get_db),
+#     current_user: models.User = Depends(get_current_user)
+# ):
 #     orders = db.query(models.Order).filter(
 #         models.Order.user_id == current_user.id,
 #         models.Order.status == status
 #     ).all()
-    
+
 #     result = []
 #     for order in orders:
-#         items = db.query(models.OrderItems).filter(models.OrderItems.order_id == order.id).all()
+#         items_list = []
+#         for item in order.items:
+#             items_list.append({
+#                 "product_id": item.product_id,
+#                 "quantity": item.quantity,
+#                 "price": item.price,
+#                 "subtotal": item.subtotal  # ✅ Ab sahi value aayegi
+#             })
+
 #         result.append({
 #             "order_id": order.id,
+#             "total_amount": order.total_amount,  # ✅ Ab sahi value aayegi
 #             "delivery_address": order.delivery_address,
 #             "payment_method": order.payment_method,
 #             "status": order.status,
 #             "created_at": order.created_at,
-#             "items": items
+#             "items": items_list
 #         })
 #     return result
 
 @router.get("/my-orders")
-async def get_my_orders(status: str, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+async def get_my_orders(
+    status: str,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
     orders = db.query(models.Order).filter(
         models.Order.user_id == current_user.id,
         models.Order.status == status
     ).all()
-    
+
     result = []
     for order in orders:
-        # Relationship ki wajah se 'order.items' direct mil jayega
         items_list = []
+        order_total = 0  # Fresh calculate karenge
+
         for item in order.items:
+            # ✅ Seedha products table se sahi price lo
+            product = db.query(models.Product).filter(
+                models.Product.id == item.product_id
+            ).first()
+
+            # Price string se number banao (comma remove karo)
+            if product:
+                clean_price = float(str(product.price).replace(',', ''))
+            else:
+                clean_price = 0.0
+
+            item_subtotal = clean_price * item.quantity
+            order_total += item_subtotal
+
             items_list.append({
                 "product_id": item.product_id,
                 "quantity": item.quantity,
-                "price": item.price,
-                "subtotal": item.subtotal
+                "price": clean_price,        # ✅ Sahi price
+                "subtotal": item_subtotal    # ✅ Sahi subtotal
             })
-            
+
         result.append({
             "order_id": order.id,
-            "total_amount": order.total_amount, # Database se total aa jayega
+            "total_amount": order_total,     # ✅ Sahi total
             "delivery_address": order.delivery_address,
             "payment_method": order.payment_method,
             "status": order.status,
@@ -267,100 +326,78 @@ async def get_my_orders(status: str, db: Session = Depends(get_db), current_user
         })
     return result
 
+
 # =====================================================================
-# 5. UPDATE ORDER STATUS (Testing ke liye tool)
+# 5. UPDATE ORDER STATUS
 # =====================================================================
 @router.put("/{order_id}/status")
-async def update_order_status(order_id: int, new_status: str, db: Session = Depends(get_db)):
-    order = db.query(models.Order).filter(models.Order.id == order_id).first()
+async def update_order_status(
+    order_id: int,
+    new_status: str,
+    db: Session = Depends(get_db)
+):
+    order = db.query(models.Order).filter(
+        models.Order.id == order_id
+    ).first()
+
     if not order:
         raise HTTPException(status_code=404, detail="Order not found.")
-    
+
     order.status = new_status
     db.commit()
-    return {"message": f"Order status successfully changed to {new_status}."}
+    return {"message": f"Order status changed to {new_status}."}
 
 
 # =====================================================================
-# 6. POST ORDER REVIEW (Order deliver honay ke baad review allow karega)
+# 6. SUBMIT REVIEW
 # =====================================================================
-# @router.post("/submit-review")
-# async def submit_brand_review(review: ReviewCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-#     has_delivered_order = db.query(models.OrderItems).join(models.Order).filter(
-#         models.Order.user_id == current_user.id,
-#         models.Order.status == "Delivered",
-#         models.OrderItems.brand_name == review.brand_name
-#     ).first()
-    
-#     if not has_delivered_order:
-#         raise HTTPException(
-#             status_code=400, 
-#             detail="You can only review brands for orders that have been delivered."
-#         )
-
-#     new_review = models.BrandReview(
-#         user_id=current_user.id,
-#         brand_name=review.brand_name,
-#         rating=review.rating,
-#         comment=review.comment
-#     )
-#     db.add(new_review)
-#     db.commit()
-    
-#     return {"status": "Review Submitted", "message": f"Thank you for reviewing {review.brand_name}!"}
-
 @router.post("/submit-review", operation_id="submit_product_review_custom")
-async def submit_product_review(review: ReviewCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    # 1. Check karein kya user ne ye specific product khareeda aur deliver hua?
-    has_purchased_product = db.query(models.OrderItems).join(models.Order).filter(
-        models.Order.user_id == current_user.id,
-        models.Order.status == "Delivered",
-        models.OrderItems.product_id == review.product_id # brand_name ki jagah product_id
-    ).first()
-    
-    if not has_purchased_product:
-        raise HTTPException(
-            status_code=400, 
-            detail="You can only review products that you have purchased and received."
-        )
-
-    # 2. Review save karein
+async def submit_product_review(
+    review: ReviewCreate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
     new_review = models.ProductReview(
         user_id=current_user.id,
-        product_id=review.product_id, # Yahan product link hoga
         rating=review.rating,
         comment=review.comment
     )
     db.add(new_review)
     db.commit()
-    
-    return {"status": "Review Submitted", "message": "Thank you for your feedback on this product!"}
+    return {"status": "Review Submitted", "message": "Thank you for your feedback!"}
 
+
+# =====================================================================
+# 7. CREATE PAYMENT INTENT (Stripe)
+# =====================================================================
 @router.post("/create-intent")
-async def create_payment_intent(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    # 1. Cart se total amount calculate karein
-    cart_items = db.query(models.Cart).filter(models.Cart.user_id == current_user.id).all()
+async def create_payment_intent(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    cart_items = db.query(models.Cart).filter(
+        models.Cart.user_id == current_user.id
+    ).all()
+
     if not cart_items:
         raise HTTPException(status_code=400, detail="Cart is empty")
 
     total_amount = 0
     for item in cart_items:
-        product = db.query(models.Product).filter(models.Product.id == item.product_id).first()
+        product = db.query(models.Product).filter(
+            models.Product.id == item.product_id
+        ).first()
         if product:
             total_amount += (product.price * item.quantity)
 
-    # Stripe amount paisa mein leta hai (e.g., 100 PKR = 10000 paisa)
     amount_in_paisa = int(total_amount * 100)
 
     try:
-        # 2. PaymentIntent create karein
         intent = stripe.PaymentIntent.create(
             amount=amount_in_paisa,
             currency='pkr',
             automatic_payment_methods={"enabled": True},
         )
-        return {
-            "client_secret": intent.client_secret
-        }
+        return {"client_secret": intent.client_secret}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))

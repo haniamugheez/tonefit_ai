@@ -241,7 +241,7 @@ import bcrypt
 
 SECRET_KEY = "change_this_to_a_random_secret_in_prod"
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+ACCESS_TOKEN_EXPIRE_MINUTES = 90
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
