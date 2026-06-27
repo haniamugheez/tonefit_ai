@@ -250,6 +250,9 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/swagger-login")
 
+# auth.py mein ye change karein:
+#oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
+
 router = APIRouter(tags=["Authentication"])
 
 # def _prehash(password: str) -> str: --old code --
@@ -319,6 +322,26 @@ def authenticate_user(db: Session, email: str, password: str):
     return user
 
 
+# def get_current_user(db: Session = Depends(database.get_db), token: str = Depends(oauth2_scheme)):
+#     credentials_exception = HTTPException(
+#         status_code=status.HTTP_401_UNAUTHORIZED,
+#         detail="Could not validate credentials",
+#         headers={"WWW-Authenticate": "Bearer"},
+#     )
+#     try:
+#         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+#         email: str = payload.get("sub")
+#         if email is None:
+#             raise credentials_exception
+#     except JWTError:
+#         raise credentials_exception
+
+#     user = db.query(models.User).filter(models.User.email == email).first()
+#     if user is None:
+#         raise credentials_exception
+#     return user
+
+
 def get_current_user(db: Session = Depends(database.get_db), token: str = Depends(oauth2_scheme)):
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -326,18 +349,21 @@ def get_current_user(db: Session = Depends(database.get_db), token: str = Depend
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
+        # Debugging: Print token to console
+        print(f"DEBUG: Received Token: {token}") 
+        
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         email: str = payload.get("sub")
         if email is None:
             raise credentials_exception
-    except JWTError:
+    except JWTError as e:
+        print(f"DEBUG: JWT Error: {e}") # Yeh console mein dikhayega ke galti kahan hai
         raise credentials_exception
 
     user = db.query(models.User).filter(models.User.email == email).first()
     if user is None:
         raise credentials_exception
     return user
-
 
 # ✅ FIX 3: This endpoint accepts FORM DATA (what Swagger Authorize button sends).
 # It is registered at /auth/login because main.py does: include_router(auth_router, prefix="/auth")

@@ -69,6 +69,7 @@ app.include_router(payment.router)
 app.include_router(brand_router)
 app.include_router(tryon_router)
 #app.include_router(auth_router, prefix="/auth")
+# main.py mein ise uncomment karein
 
 
 
