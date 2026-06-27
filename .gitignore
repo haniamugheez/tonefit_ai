@@ -1,5 +1,4 @@
 __pycache__/
 *.pyc
-venv/
+nohup.out
 server.log
-__pycache__/
