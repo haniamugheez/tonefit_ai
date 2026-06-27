@@ -648,7 +648,7 @@ async def get_all_brands(
 
 @router.get("/favorites", response_model=List[schemas.BrandResponse])
 async def get_favorite_brands(
-    db: Session = Depends(database.get_db), 
+    db: Session = Depends(get_db), 
     current_user: models.User = Depends(get_current_user)
 ):
     try:
