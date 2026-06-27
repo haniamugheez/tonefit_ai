@@ -81,6 +81,40 @@ class Cart(Base):
     product = relationship("Product")
 
 
+# class Order(Base):
+#     __tablename__ = "orders"
+
+#     id = Column(Integer, primary_key=True, index=True)
+#     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+#     delivery_address = Column(String(255), nullable=False)
+#     payment_method = Column(String(50), nullable=False)
+#     status = Column(String(50), default="Pending")
+#     created_at = Column(DateTime, default=datetime.utcnow)
+
+#     user = relationship("User")
+#     # 🔥 ERROR FIX: 'items' relationship yahan define hona lazmi tha!
+#     items = relationship("OrderItems", back_populates="order", cascade="all, delete-orphan")
+
+
+# class OrderItems(Base):
+#     __tablename__ = "order_items"
+
+#     id = Column(Integer, primary_key=True, index=True)
+#     order_id = Column(Integer, ForeignKey("orders.id", ondelete="CASCADE"))
+#     product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"))
+#     quantity = Column(Integer, nullable=False, default=1)
+#     size = Column(String(10), nullable=False)
+#     # Snapshot columns at the time of purchase
+#     main_category = Column(String(100), nullable=True)
+#     sub_category = Column(String(100), nullable=True)
+#     brand_name = Column(String(100), nullable=True)
+#     price = Column(Float, nullable=False)
+    
+
+#     order = relationship("Order", back_populates="items")
+#     product = relationship("Product")
+
+
 class Order(Base):
     __tablename__ = "orders"
 
@@ -90,9 +124,11 @@ class Order(Base):
     payment_method = Column(String(50), nullable=False)
     status = Column(String(50), default="Pending")
     created_at = Column(DateTime, default=datetime.utcnow)
+    
+    # Naya Field: Total Amount
+    total_amount = Column(Float, default=0.0) 
 
     user = relationship("User")
-    # 🔥 ERROR FIX: 'items' relationship yahan define hona lazmi tha!
     items = relationship("OrderItems", back_populates="order", cascade="all, delete-orphan")
 
 
@@ -104,12 +140,15 @@ class OrderItems(Base):
     product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"))
     quantity = Column(Integer, nullable=False, default=1)
     size = Column(String(10), nullable=False)
-    # Snapshot columns at the time of purchase
+    
+    # Snapshot columns
     main_category = Column(String(100), nullable=True)
     sub_category = Column(String(100), nullable=True)
     brand_name = Column(String(100), nullable=True)
     price = Column(Float, nullable=False)
     
+    # Naya Field: Subtotal
+    subtotal = Column(Float, nullable=False) 
 
     order = relationship("Order", back_populates="items")
     product = relationship("Product")
@@ -154,17 +193,31 @@ class UserAddress(Base):
     is_default = Column(Boolean, default=False)
 
 
-class BrandReview(Base):
-    __tablename__ = "brand_reviews"
+# class BrandReview(Base):
+#     __tablename__ = "brand_reviews"
 
+#     id = Column(Integer, primary_key=True, index=True)
+#     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+#     brand_name = Column(String(100), nullable=False) 
+#     rating = Column(Integer, nullable=False)         
+#     comment = Column(String(500), nullable=True)
+#     created_at = Column(DateTime, default=datetime.utcnow)
+
+#     user = relationship("User")
+
+class ProductReview(Base):
+    __tablename__ = "product_reviews"
+    
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
-    brand_name = Column(String(100), nullable=False) 
-    rating = Column(Integer, nullable=False)         
-    comment = Column(String(500), nullable=True)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"))
+    rating = Column(Integer, nullable=False)
+    comment = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
-
+    
+    # Relationships
     user = relationship("User")
+    product = relationship("Product")
 
 # class CheckoutDetails(BaseModel):
 #     delivery_address: str

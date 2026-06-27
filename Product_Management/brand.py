@@ -571,43 +571,80 @@ async def get_all_brands(
 
 
 # 2. GET FAVORITE BRANDS list
-@router.get("/favorites", response_model=List[schemas.BrandResponse])
-async def get_favorite_brands(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    fav_entries = db.query(models.FavoriteBrand).filter(models.FavoriteBrand.user_id == current_user.id).all()
-    result = []
+# @router.get("/favorites", response_model=List[schemas.BrandResponse])
+# async def get_favorite_brands(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+#     fav_entries = db.query(models.FavoriteBrand).filter(models.FavoriteBrand.user_id == current_user.id).all()
+#     result = []
     
- # 2. GET FAVORITE BRANDS list
+#  # 2. GET FAVORITE BRANDS list
+# @router.get("/favorites", response_model=List[schemas.BrandResponse])
+# async def get_favorite_brands(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+#     fav_entries = db.query(models.FavoriteBrand).filter(models.FavoriteBrand.user_id == current_user.id).all()
+#     result = []
+    
+#     for entry in fav_entries:
+#         if entry.brand:  
+#             # Brand name extraction
+#             b_name = getattr(entry.brand, 'name', getattr(entry.brand, 'brand_name', ''))
+            
+#             # Sahi tareeqay se image fetch karna (Har brand ke liye filter lagana zaroori hai)
+#             img_query = text("SELECT image_url FROM products WHERE brand_name = :b_name AND image_url IS NOT NULL LIMIT 1")
+#             img_row = db.execute(img_query, {"b_name": b_name}).fetchone()
+            
+#             # Agar image mili to wahi, warna placeholder
+#             raw_url = img_row[0] if img_row else "https://via.placeholder.com/150"
+            
+#             # Presigned URL function call karein (jo aapne pehle banaya tha)
+#             secure_image_url = generate_presigned_url(raw_url)
+
+#             brand_data = schemas.BrandResponse(
+#                 id=entry.brand.id,
+#                 name=b_name,
+#                 description=f"Your premium favorited brand {b_name}",
+#                 image_url=secure_image_url,
+#                 is_favorite=True
+#             )
+#             result.append(brand_data)
+            
+#     return result
+
 @router.get("/favorites", response_model=List[schemas.BrandResponse])
 async def get_favorite_brands(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     fav_entries = db.query(models.FavoriteBrand).filter(models.FavoriteBrand.user_id == current_user.id).all()
     result = []
     
     for entry in fav_entries:
-        if entry.brand:  
-            # Brand name extraction
-            b_name = getattr(entry.brand, 'name', getattr(entry.brand, 'brand_name', ''))
-            
-            # Sahi tareeqay se image fetch karna (Har brand ke liye filter lagana zaroori hai)
-            img_query = text("SELECT image_url FROM products WHERE brand_name = :b_name AND image_url IS NOT NULL LIMIT 1")
-            img_row = db.execute(img_query, {"b_name": b_name}).fetchone()
-            
-            # Agar image mili to wahi, warna placeholder
-            raw_url = img_row[0] if img_row else "https://via.placeholder.com/150"
-            
-            # Presigned URL function call karein (jo aapne pehle banaya tha)
-            secure_image_url = generate_presigned_url(raw_url)
+        # Check: Kya relationship exist karti hai?
+        if entry.brand:
+            try:
+                # Brand details
+                b_name = getattr(entry.brand, 'name', getattr(entry.brand, 'brand_name', 'Unknown'))
+                b_id = entry.brand.id
+                
+                # Image fetch karna
+                img_query = text("SELECT image_url FROM products WHERE brand_name = :b_name AND image_url IS NOT NULL LIMIT 1")
+                img_row = db.execute(img_query, {"b_name": b_name}).fetchone()
+                raw_url = img_row[0] if img_row else "https://via.placeholder.com/150"
+                
+                secure_image_url = generate_presigned_url(raw_url)
 
-            brand_data = schemas.BrandResponse(
-                id=entry.brand.id,
-                name=b_name,
-                description=f"Your premium favorited brand {b_name}",
-                image_url=secure_image_url,
-                is_favorite=True
-            )
-            result.append(brand_data)
+                # Schema creation
+                brand_data = schemas.BrandResponse(
+                    id=b_id,
+                    name=b_name,
+                    description=f"Your premium favorited brand {b_name}",
+                    image_url=secure_image_url,
+                    is_favorite=True
+                )
+                result.append(brand_data)
+            except Exception as e:
+                print(f"Error processing brand entry: {e}")
+                continue # Agar koi error aaye to sirf us entry ko skip kar dein, API crash na kare
+        else:
+            # Agar brand null hai to print kar ke check karein ke kaunsi ID masla kar rahi hai
+            print(f"Skipping entry: FavoriteBrand ID {entry.id} has no linked brand.")
             
     return result
-
 
 # 3. GET PRODUCTS BY BRAND
 @router.get("/{brand_name}/products")
@@ -622,60 +659,29 @@ async def get_products_by_brand(brand_name: str, db: Session = Depends(get_db)):
 
 
 # 4. TOGGLE FAVORITE BRAND (Direct click from UI or cards seamlessly supported)
-# @router.post("/{brand_name}/toggle-favorite")
-# async def toggle_favorite(brand_name: str, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-#     check_product_sql = text("SELECT brand_name FROM products WHERE brand_name = :b_name LIMIT 1")
-#     product_exists = db.execute(check_product_sql, {"b_name": brand_name}).fetchone()
-    
-#     if not product_exists:
-#         raise HTTPException(status_code=404, detail="Brand not found in products dataset")
-
-#     assigned_id = abs(hash(brand_name)) % 10000
-
-#     brand_in_db = db.query(models.Brand).filter(models.Brand.id == assigned_id).first()
-#     if not brand_in_db:
-#         if hasattr(models.Brand, 'brand_name'):
-#             new_brand_entry = models.Brand(id=assigned_id, brand_name=brand_name)
-#         else:
-#             new_brand_entry = models.Brand(id=assigned_id, name=brand_name)
-            
-#         db.add(new_brand_entry)
-#         db.commit()  
-
-#     existing_fav = db.query(models.FavoriteBrand).filter(
-#         models.FavoriteBrand.user_id == current_user.id, 
-#         models.FavoriteBrand.brand_id == assigned_id
-#     ).first()
-
-#     if existing_fav:
-#         db.delete(existing_fav)
-#         db.commit()
-#         return {"message": f"Removed {brand_name} from favorites", "is_favorite": False}
-#     else:
-#         new_fav = models.FavoriteBrand(user_id=current_user.id, brand_id=assigned_id)
-#         db.add(new_fav)
-#         db.commit()
-#         return {"message": f"Added {brand_name} to favorites", "is_favorite": True}
-
-# Path parameter ko ID ki bajae brand_name (string) kar dein
 @router.post("/{brand_name}/toggle-favorite")
-async def toggle_favorite(
-    brand_name: str, 
-    db: Session = Depends(get_db), 
-    current_user: models.User = Depends(get_current_user)
-):
-    # 1. Check karein ke kya yeh brand products table mein real mein exist karta hai?
-    brand_exists = db.query(product_module.Product).filter(
-        product_module.Product.brand_name == brand_name
-    ).first()
+async def toggle_favorite(brand_name: str, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    check_product_sql = text("SELECT brand_name FROM products WHERE brand_name = :b_name LIMIT 1")
+    product_exists = db.execute(check_product_sql, {"b_name": brand_name}).fetchone()
     
-    if not brand_exists:
-        raise HTTPException(status_code=404, detail="Brand not found in product database")
+    if not product_exists:
+        raise HTTPException(status_code=404, detail="Brand not found in products dataset")
 
-    # 2. Favorite checking (Ab IDs match karne ki bajae direct string name match hoga)
+    assigned_id = abs(hash(brand_name)) % 10000
+
+    brand_in_db = db.query(models.Brand).filter(models.Brand.id == assigned_id).first()
+    if not brand_in_db:
+        if hasattr(models.Brand, 'brand_name'):
+            new_brand_entry = models.Brand(id=assigned_id, brand_name=brand_name)
+        else:
+            new_brand_entry = models.Brand(id=assigned_id, name=brand_name)
+            
+        db.add(new_brand_entry)
+        db.commit()  
+
     existing_fav = db.query(models.FavoriteBrand).filter(
-        models.FavoriteBrand.user_id == current_user.id,
-        models.FavoriteBrand.brand_name == brand_name  # Make sure models.FavoriteBrand mein brand_name column string ho
+        models.FavoriteBrand.user_id == current_user.id, 
+        models.FavoriteBrand.brand_id == assigned_id
     ).first()
 
     if existing_fav:
@@ -683,7 +689,10 @@ async def toggle_favorite(
         db.commit()
         return {"message": f"Removed {brand_name} from favorites", "is_favorite": False}
     else:
-        new_fav = models.FavoriteBrand(user_id=current_user.id, brand_name=brand_name)
+        new_fav = models.FavoriteBrand(user_id=current_user.id, brand_id=assigned_id)
         db.add(new_fav)
         db.commit()
         return {"message": f"Added {brand_name} to favorites", "is_favorite": True}
+
+
+

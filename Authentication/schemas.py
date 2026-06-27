@@ -184,9 +184,9 @@ class OrderResponse(BaseModel):
 
 # --- Review Schema ---
 class ReviewCreate(BaseModel):
-    brand_name: str
+    product_id: int
     rating: int
-    comment: Optional[str] = None
+    comment: str
 
 
 class CheckoutDetails(BaseModel):

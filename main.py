@@ -33,6 +33,7 @@ from Payment_Management import payment
 # --- 1. DATABASE INITIALIZATION ---
 models.Base.metadata.create_all(bind=engine)
 
+
 # --- 2. APP INITIALIZATION ---
 app = FastAPI(
     title="ToneFit API",
@@ -268,7 +269,7 @@ async def get_dresses(
     ).order_by(models.SkinToneAnalysis.created_at.desc()).first()
     
     if not latest_analysis:
-        raise HTTPException(status_code=400, detail="Pehle skin tone analysis karein (Camera screen)")
+        raise HTTPException(status_code=400, detail="Please do skin tone analysis first (Camera screen)")
 
     tone = latest_analysis.detected_tone
     

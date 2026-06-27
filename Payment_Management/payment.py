@@ -217,6 +217,26 @@ async def get_saved_addresses(db: Session = Depends(get_db), current_user: model
 # =====================================================================
 # 4. ORDER HISTORY (Pending / Delivered List tabs ke liye)
 # =====================================================================
+# @router.get("/my-orders")
+# async def get_my_orders(status: str, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+#     orders = db.query(models.Order).filter(
+#         models.Order.user_id == current_user.id,
+#         models.Order.status == status
+#     ).all()
+    
+#     result = []
+#     for order in orders:
+#         items = db.query(models.OrderItems).filter(models.OrderItems.order_id == order.id).all()
+#         result.append({
+#             "order_id": order.id,
+#             "delivery_address": order.delivery_address,
+#             "payment_method": order.payment_method,
+#             "status": order.status,
+#             "created_at": order.created_at,
+#             "items": items
+#         })
+#     return result
+
 @router.get("/my-orders")
 async def get_my_orders(status: str, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     orders = db.query(models.Order).filter(
@@ -226,17 +246,26 @@ async def get_my_orders(status: str, db: Session = Depends(get_db), current_user
     
     result = []
     for order in orders:
-        items = db.query(models.OrderItems).filter(models.OrderItems.order_id == order.id).all()
+        # Relationship ki wajah se 'order.items' direct mil jayega
+        items_list = []
+        for item in order.items:
+            items_list.append({
+                "product_id": item.product_id,
+                "quantity": item.quantity,
+                "price": item.price,
+                "subtotal": item.subtotal
+            })
+            
         result.append({
             "order_id": order.id,
+            "total_amount": order.total_amount, # Database se total aa jayega
             "delivery_address": order.delivery_address,
             "payment_method": order.payment_method,
             "status": order.status,
             "created_at": order.created_at,
-            "items": items
+            "items": items_list
         })
     return result
-
 
 # =====================================================================
 # 5. UPDATE ORDER STATUS (Testing ke liye tool)
@@ -255,30 +284,57 @@ async def update_order_status(order_id: int, new_status: str, db: Session = Depe
 # =====================================================================
 # 6. POST ORDER REVIEW (Order deliver honay ke baad review allow karega)
 # =====================================================================
+# @router.post("/submit-review")
+# async def submit_brand_review(review: ReviewCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+#     has_delivered_order = db.query(models.OrderItems).join(models.Order).filter(
+#         models.Order.user_id == current_user.id,
+#         models.Order.status == "Delivered",
+#         models.OrderItems.brand_name == review.brand_name
+#     ).first()
+    
+#     if not has_delivered_order:
+#         raise HTTPException(
+#             status_code=400, 
+#             detail="You can only review brands for orders that have been delivered."
+#         )
+
+#     new_review = models.BrandReview(
+#         user_id=current_user.id,
+#         brand_name=review.brand_name,
+#         rating=review.rating,
+#         comment=review.comment
+#     )
+#     db.add(new_review)
+#     db.commit()
+    
+#     return {"status": "Review Submitted", "message": f"Thank you for reviewing {review.brand_name}!"}
+
 @router.post("/submit-review")
-async def submit_brand_review(review: ReviewCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    has_delivered_order = db.query(models.OrderItems).join(models.Order).filter(
+async def submit_product_review(review: ReviewCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    # 1. Check karein kya user ne ye specific product khareeda aur deliver hua?
+    has_purchased_product = db.query(models.OrderItems).join(models.Order).filter(
         models.Order.user_id == current_user.id,
         models.Order.status == "Delivered",
-        models.OrderItems.brand_name == review.brand_name
+        models.OrderItems.product_id == review.product_id # brand_name ki jagah product_id
     ).first()
     
-    if not has_delivered_order:
+    if not has_purchased_product:
         raise HTTPException(
             status_code=400, 
-            detail="You can only review brands for orders that have been delivered."
+            detail="You can only review products that you have purchased and received."
         )
 
-    new_review = models.BrandReview(
+    # 2. Review save karein
+    new_review = models.ProductReview(
         user_id=current_user.id,
-        brand_name=review.brand_name,
+        product_id=review.product_id, # Yahan product link hoga
         rating=review.rating,
         comment=review.comment
     )
     db.add(new_review)
     db.commit()
     
-    return {"status": "Review Submitted", "message": f"Thank you for reviewing {review.brand_name}!"}
+    return {"status": "Review Submitted", "message": "Thank you for your feedback on this product!"}
 
 @router.post("/create-intent")
 async def create_payment_intent(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
