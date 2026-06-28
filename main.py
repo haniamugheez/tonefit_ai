@@ -258,27 +258,60 @@ def change_password(
     
     return {"message": "Password changed successfully"}
 
-# --- 7. RECOMMENDATION ENDPOINT ---
 @app.get("/recommendations", tags=["Core Features"])
 async def get_dresses(
-    category: str, 
-    db: Session = Depends(get_db), 
+    category: str,
+    db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
+    from Product_Management.brand import generate_presigned_url
+
+    VALID_CATEGORIES = ["Party Wear", "Summer Wear", "Winter wear", "Shaddi wear"]
+
+    # Category validate karo
+    if category not in VALID_CATEGORIES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid category. Valid options: {VALID_CATEGORIES}"
+        )
+
+    # User ka latest skin tone fetch karo
     latest_analysis = db.query(models.SkinToneAnalysis).filter(
         models.SkinToneAnalysis.user_id == current_user.id
     ).order_by(models.SkinToneAnalysis.created_at.desc()).first()
-    
+
     if not latest_analysis:
-        raise HTTPException(status_code=400, detail="Please do skin tone analysis first (Camera screen)")
+        raise HTTPException(
+            status_code=400,
+            detail="Please do skin tone analysis first (Camera screen)"
+        )
 
     tone = latest_analysis.detected_tone
-    
+
+    # Products fetch karo category se
+    products = db.query(models.Product).filter(
+        models.Product.main_category == category
+    ).all()
+
+    # Products ko dict mein convert karo (presigned URL ke saath)
+    products_list = [
+        {
+            "id":            p.id,
+            "name":          p.name,
+            "price":         p.price,
+            "brand_name":    p.brand_name,
+            "main_category": p.main_category,
+            "image_url":     generate_presigned_url(p.image_url),  # ✅ Images
+        }
+        for p in products
+    ]
+
+    # Final response
     return {
         "user": f"{current_user.first_name} {current_user.last_name}",
         "detected_tone": tone,
         "selected_category": category,
-        "recommendations": [] 
+        "recommendations": products_list   # ✅ Ab clothes aa rahe hain
     }
 
 # --- 8. BASE ENDPOINT ---
