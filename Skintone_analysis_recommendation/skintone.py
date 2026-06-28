@@ -360,6 +360,7 @@ from Authentication.database import get_db
 from Authentication.models import SkinToneAnalysis
 from Authentication.auth import get_current_user
 import Authentication.models as models
+from Product_Management.brand import generate_presigned_url
 
 router = APIRouter(prefix="/skintone", tags=["Skintone Analysis"])
 
@@ -723,7 +724,7 @@ async def get_clothing_recommendations(
             "price":        p.price,
             "brand_name":   p.brand_name,
             "main_category": p.main_category,
-            "image_url":    p.image_url,
+            "image_url":    generate_presigned_url(p.image_url),
         }
         for p in products
     ]
