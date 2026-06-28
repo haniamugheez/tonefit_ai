@@ -361,6 +361,7 @@ from Authentication.models import SkinToneAnalysis
 from Authentication.auth import get_current_user
 import Authentication.models as models
 from Product_Management.brand import generate_presigned_url
+from Skintone_analysis_recommendation.ml_skin_tone import predict_skin_tone
 
 router = APIRouter(prefix="/skintone", tags=["Skintone Analysis"])
 
@@ -370,30 +371,14 @@ router = APIRouter(prefix="/skintone", tags=["Skintone Analysis"])
 # ═══════════════════════════════════════════════════════════════
 
 def detect_skin_tone_logic(image_path):
+    # ML-based skin tone classification (Random Forest, scikit-learn).
+    # Falls back to the brightness heuristic automatically if the trained
+    # model is unavailable (see ml_skin_tone.predict_skin_tone).
     img = cv2.imread(image_path)
     if img is None:
         return None, None
 
-    h, w, _ = img.shape
-    roi = img[h//3:2*h//3, w//3:2*w//3]  # Center area
-    avg_color = np.average(np.average(roi, axis=0), axis=0)  # BGR
-
-    # BGR to HEX
-    hex_val = '#%02x%02x%02x' % (
-        int(avg_color[2]),
-        int(avg_color[1]),
-        int(avg_color[0])
-    )
-
-    # Brightness se tone decide karo
-    brightness = sum(avg_color) / 3
-    if brightness > 180:
-        tone_name = "Fair"
-    elif brightness > 120:
-        tone_name = "Medium"
-    else:
-        tone_name = "Deep"
-
+    tone_name, hex_val = predict_skin_tone(img)
     return tone_name, hex_val
 
 
@@ -562,30 +547,14 @@ async def get_categories(
 # ═══════════════════════════════════════════════════════════════
 
 def detect_skin_tone_logic(image_path):
+    # ML-based skin tone classification (Random Forest, scikit-learn).
+    # Falls back to the brightness heuristic automatically if the trained
+    # model is unavailable (see ml_skin_tone.predict_skin_tone).
     img = cv2.imread(image_path)
     if img is None:
         return None, None
 
-    h, w, _ = img.shape
-    roi = img[h//3:2*h//3, w//3:2*w//3]  # Center area
-    avg_color = np.average(np.average(roi, axis=0), axis=0)  # BGR
-
-    # BGR to HEX
-    hex_val = '#%02x%02x%02x' % (
-        int(avg_color[2]),
-        int(avg_color[1]),
-        int(avg_color[0])
-    )
-
-    # Brightness se tone decide karo
-    brightness = sum(avg_color) / 3
-    if brightness > 180:
-        tone_name = "Fair"
-    elif brightness > 120:
-        tone_name = "Medium"
-    else:
-        tone_name = "Deep"
-
+    tone_name, hex_val = predict_skin_tone(img)
     return tone_name, hex_val
 
 

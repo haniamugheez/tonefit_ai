@@ -6,3 +6,5 @@ opencv-python
 numpy
 easyocr
 langgraph
+scikit-learn
+joblib
