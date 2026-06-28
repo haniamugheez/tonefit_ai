@@ -187,7 +187,7 @@ from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-
+import requests
 from Authentication.database import get_db
 from Authentication.auth import get_current_user
 from Authentication import models
@@ -195,11 +195,8 @@ from urllib.parse import quote
 import mediapipe as mp  # type: ignore
 from mediapipe.tasks import python as mp_python  # type: ignore
 from mediapipe.tasks.python import vision as mp_vision  # type: ignore
+from Product_Management.brand import generate_presigned_url
 
-
-# ═══════════════════════════════════════════════════════════════
-#  POSE MODEL
-# ═══════════════════════════════════════════════════════════════
 
 POSE_PATH = "models/pose_landmarker_heavy.task"
 
@@ -211,29 +208,24 @@ def ensure_pose_model():
             "pose_landmarker/pose_landmarker_heavy/float16/latest/pose_landmarker_heavy.task"
         )
 
-# ✅ NEW FUNCTION — S3 URL se image download karo
-# def read_image_from_url(url: str):
-#     try:
-#         response = requests.get(url, timeout=10)
-#         response.raise_for_status()
-#         img_array = np.frombuffer(response.content, np.uint8)
-#         img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
-#         return img
-#     except Exception as e:
-#         print(f"ERROR reading image from URL: {e}")
-#         return None
-
 def read_image_from_url(url: str):
     try:
-        # ✅ Spaces encode karo URL mein
-        encoded_url = quote(url, safe=':/?=&')
+        print(f"DEBUG: Downloading: {url[:80]}")
+        encoded_url = quote(url, safe=':/?=&+%')
         response = requests.get(encoded_url, timeout=15)
-        response.raise_for_status()
+        print(f"DEBUG: Status: {response.status_code}")
+        if response.status_code != 200:
+            print(f"DEBUG: Failed body: {response.text[:100]}")
+            return None
         img_array = np.frombuffer(response.content, np.uint8)
         img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+        if img is None:
+            print("DEBUG: imdecode failed")
+            return None
+        print(f"DEBUG: Image loaded ✅ shape={img.shape}")
         return img
     except Exception as e:
-        print(f"ERROR reading image from URL: {e}")
+        print(f"ERROR reading image: {e}")
         return None
 
 def garment_cutout(dress_img: np.ndarray) -> np.ndarray:
@@ -307,7 +299,7 @@ def draw_contact_shadow(frame: np.ndarray, layer: np.ndarray):
 
 def composite_over(frame: np.ndarray, layer: np.ndarray):
     alpha = layer[:, :, 3:4].astype(float) / 255.0
-    bgr   = layer[:, :, :3].astype(float)
+    bgr = layer[:, :, :3].astype(float)
     frame[:] = (bgr * alpha + frame.astype(float) * (1 - alpha)).astype(np.uint8)
 
 router = APIRouter(prefix="/tryon", tags=["TryOn"])
@@ -322,6 +314,7 @@ async def save_tryon_image(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
+    # 1. Product fetch karo
     product_query = text("SELECT image_url, name FROM products WHERE id = :p_id LIMIT 1")
     product_row = db.execute(product_query, {"p_id": product_id}).fetchone()
 
@@ -329,16 +322,15 @@ async def save_tryon_image(
         return {
             "status": "failed",
             "error_type": "product_not_found",
-            "message": "Product/Dress not found in database.",
+            "message": "Product not found.",
             "data": None
         }
 
-    dress_url = product_row.image_url
+    # 2. Presigned URL banao
+    dress_url = generate_presigned_url(product_row.image_url)
+    print(f"DEBUG dress_url: {dress_url[:80]}")
 
-    from Product_Management.brand import generate_presigned_url
-    dress_url = generate_presigned_url(dress_url)
-    print(f"DEBUG dress_url: {dress_url}")
-
+    # 3. User image load karo
     try:
         file_bytes = await image_file.read()
         nparr = np.frombuffer(file_bytes, np.uint8)
@@ -349,12 +341,13 @@ async def save_tryon_image(
         return {
             "status": "failed",
             "error_type": "invalid_file",
-            "message": "Invalid image file. Please upload a proper photo.",
+            "message": "Invalid image file.",
             "data": None
         }
 
     H, W = frame.shape[:2]
 
+    # 4. Pose model check
     try:
         ensure_pose_model()
     except FileNotFoundError as e:
@@ -365,6 +358,7 @@ async def save_tryon_image(
             "data": None
         }
 
+    # 5. Pose detect karo
     pose = mp_vision.PoseLandmarker.create_from_options(
         mp_vision.PoseLandmarkerOptions(
             base_options=mp_python.BaseOptions(model_asset_path=POSE_PATH),
@@ -383,7 +377,7 @@ async def save_tryon_image(
         return {
             "status": "failed",
             "error_type": "no_human_detected",
-            "message": "No human detected! Please stand in front of the camera.",
+            "message": "No human detected!",
             "data": None
         }
 
@@ -395,11 +389,11 @@ async def save_tryon_image(
         return {
             "status": "failed",
             "error_type": "low_visibility",
-            "message": "You are too far away. Please come closer to the camera.",
+            "message": "Too far! Come closer.",
             "data": None
         }
 
-    # ✅ FIX: cv2.imread ki jagah URL se download karo
+    # 6. ✅ Dress image URL se download karo
     dress_img = read_image_from_url(dress_url)
     if dress_img is None:
         return {
@@ -409,6 +403,7 @@ async def save_tryon_image(
             "data": None
         }
 
+    # 7. AR Pipeline
     rgba = bake_shading(garment_cutout(dress_img))
     smoother = _PointSmoother()
 
@@ -425,11 +420,11 @@ async def save_tryon_image(
         P["Lknee"] = pt(25, "Lknee")
         P["Rknee"] = pt(26, "Rknee")
 
-    shoulder_w = float(np.linalg.norm(P["Rsh"]  - P["Lsh"]))  + 1e-3
-    hip_w      = float(np.linalg.norm(P["Rhip"] - P["Lhip"])) + 1e-3
+    shoulder_w = float(np.linalg.norm(P["Rsh"] - P["Lsh"])) + 1e-3
+    hip_w = float(np.linalg.norm(P["Rhip"] - P["Lhip"])) + 1e-3
 
-    ctrl  = _build_controls(P, shoulder_w, hip_w)
-    L, R  = _sample_controls(ctrl, 22)
+    ctrl = _build_controls(P, shoulder_w, hip_w)
+    L, R = _sample_controls(ctrl, 22)
     layer = assemble_layer(rgba, L, R, H, W)
 
     match_lighting(layer, frame)
@@ -446,6 +441,7 @@ async def save_tryon_image(
     draw_contact_shadow(frame, layer)
     composite_over(frame, layer)
 
+    # 8. Save karo
     file_name = f"user{current_user.id}_{int(datetime.now().timestamp())}.jpg"
     file_path = os.path.join(UPLOAD_DIR, file_name)
     cv2.imwrite(file_path, frame)
@@ -462,11 +458,11 @@ async def save_tryon_image(
     return {
         "status": "success",
         "error_type": None,
-        "message": "AR try-on image saved successfully!",
+        "message": "AR try-on saved!",
         "data": {
-            "id":              new_tryon.id,
-            "user_id":         new_tryon.user_id,
-            "product_id":      new_tryon.product_id,
+            "id": new_tryon.id,
+            "user_id": new_tryon.user_id,
+            "product_id": new_tryon.product_id,
             "tryon_image_url": f"/tryon/result/{new_tryon.id}"
         }
     }
@@ -489,7 +485,7 @@ async def get_tryon_result(
         raise HTTPException(status_code=403, detail="Access denied.")
 
     if not os.path.exists(record.tryon_image_url):
-        raise HTTPException(status_code=404, detail="Image file not found on server.")
+        raise HTTPException(status_code=404, detail="Image file not found.")
 
     return FileResponse(record.tryon_image_url, media_type="image/jpeg")
 
@@ -507,8 +503,8 @@ async def get_tryon_history(
         "status": "success",
         "data": [
             {
-                "id":              r.id,
-                "product_id":      r.product_id,
+                "id": r.id,
+                "product_id": r.product_id,
                 "tryon_image_url": f"/tryon/result/{r.id}"
             }
             for r in records
