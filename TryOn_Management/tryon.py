@@ -191,7 +191,7 @@ from sqlalchemy.orm import Session
 from Authentication.database import get_db
 from Authentication.auth import get_current_user
 from Authentication import models
-
+from urllib.parse import quote
 import mediapipe as mp  # type: ignore
 from mediapipe.tasks import python as mp_python  # type: ignore
 from mediapipe.tasks.python import vision as mp_vision  # type: ignore
@@ -212,9 +212,22 @@ def ensure_pose_model():
         )
 
 # ✅ NEW FUNCTION — S3 URL se image download karo
+# def read_image_from_url(url: str):
+#     try:
+#         response = requests.get(url, timeout=10)
+#         response.raise_for_status()
+#         img_array = np.frombuffer(response.content, np.uint8)
+#         img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+#         return img
+#     except Exception as e:
+#         print(f"ERROR reading image from URL: {e}")
+#         return None
+
 def read_image_from_url(url: str):
     try:
-        response = requests.get(url, timeout=10)
+        # ✅ Spaces encode karo URL mein
+        encoded_url = quote(url, safe=':/?=&')
+        response = requests.get(encoded_url, timeout=15)
         response.raise_for_status()
         img_array = np.frombuffer(response.content, np.uint8)
         img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
@@ -321,6 +334,10 @@ async def save_tryon_image(
         }
 
     dress_url = product_row.image_url
+
+    from Product_Management.brand import generate_presigned_url
+    dress_url = generate_presigned_url(dress_url)
+    print(f"DEBUG dress_url: {dress_url}")
 
     try:
         file_bytes = await image_file.read()
