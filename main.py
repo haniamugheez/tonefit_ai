@@ -23,6 +23,8 @@ from fastapi import FastAPI, Depends, HTTPException, status, File, UploadFile
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
+from core.config import settings
+from core.logging import setup_logging
 from Authentication.database import get_db, Base, engine
 import Authentication.models as models
 import Authentication.schemas as schemas
@@ -44,6 +46,9 @@ from TryOn_Management.tryon import router as tryon_router
 from Payment_Management import payment
 
 
+# Configure application logging before anything else runs.
+setup_logging()
+
 # Create all tables declared on the shared SQLAlchemy metadata at startup.
 models.Base.metadata.create_all(bind=engine)
 
@@ -56,21 +61,12 @@ app = FastAPI(
     redoc_url=None
 )
 
-# Origins are sourced from the ALLOWED_ORIGINS env var (comma-separated) so the
-# allowlist can differ per environment. A wildcard must never be combined with
-# credentialed requests, hence explicit origins are required.
-ALLOWED_ORIGINS = [
-    o.strip()
-    for o in os.getenv(
-        "ALLOWED_ORIGINS",
-        "http://localhost,http://localhost:3000,http://127.0.0.1",
-    ).split(",")
-    if o.strip()
-]
-
+# Origins come from centralized settings (comma-separated ALLOWED_ORIGINS) so
+# the allowlist can differ per environment. A wildcard must never be combined
+# with credentialed requests, hence explicit origins are required.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
+    allow_origins=settings.allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -129,7 +125,7 @@ def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
     if not user:
         raise HTTPException(status_code=400, detail="User not found with this phone number")
 
-    if os.getenv("DEBUG") == "true" and payload.otp_code == "123456":
+    if settings.DEBUG and payload.otp_code == "123456":
         user.is_active = True
         db.commit()
         db.refresh(user)

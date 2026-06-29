@@ -46,6 +46,10 @@ from mediapipe.tasks.python import vision as mp_vision  # type: ignore
 from Product_Management.brand import generate_presigned_url, s3_client, BUCKET_NAME
 
 
+from core.logging import get_logger
+
+logger = get_logger(__name__)
+
 POSE_PATH = "models/pose_landmarker_heavy.task"
 
 def ensure_pose_model():
@@ -69,22 +73,22 @@ def read_image_from_url(url: str):
     decode failure so the caller can return a graceful error response.
     """
     try:
-        print(f"DEBUG: Downloading: {url[:80]}")
+        logger.debug("Downloading: %s", url[:80])
         encoded_url = quote(url, safe=':/?=&+%')
         response = requests.get(encoded_url, timeout=15)
-        print(f"DEBUG: Status: {response.status_code}")
+        logger.debug("Download status: %s", response.status_code)
         if response.status_code != 200:
-            print(f"DEBUG: Failed body: {response.text[:100]}")
+            logger.debug("Download failed body: %s", response.text[:100])
             return None
         img_array = np.frombuffer(response.content, np.uint8)
         img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
         if img is None:
-            print("DEBUG: imdecode failed")
+            logger.debug("imdecode failed")
             return None
-        print(f"DEBUG: Image loaded ✅ shape={img.shape}")
+        logger.debug("Image loaded shape=%s", img.shape)
         return img
     except Exception as e:
-        print(f"ERROR reading image: {e}")
+        logger.error("Error reading image: %s", e)
         return None
 
 def _white_bg_alpha(bgr: np.ndarray) -> np.ndarray:
@@ -365,7 +369,7 @@ async def save_tryon_image(
         }
 
     dress_url = generate_presigned_url(product_row.image_url)
-    print(f"DEBUG dress_url: {dress_url[:80]}")
+    logger.debug("dress_url: %s", dress_url[:80])
 
     try:
         file_bytes = await image_file.read()
@@ -479,7 +483,7 @@ async def save_tryon_image(
     try:
         stored_ref = upload_tryon_to_s3(frame, s3_key)
     except Exception as e:
-        print(f"WARN: S3 upload failed ({e}); saving locally.")
+        logger.warning("S3 upload failed (%s); saving locally.", e)
         file_path = os.path.join(UPLOAD_DIR, file_name)
         cv2.imwrite(file_path, frame)
         stored_ref = file_path

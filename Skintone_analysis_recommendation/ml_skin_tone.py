@@ -23,6 +23,10 @@ except Exception:  # pragma: no cover - joblib ships with scikit-learn
 # and color_guidance dict key on "Fair" / "Medium" / "Deep".
 TONE_CLASSES = ["Fair", "Medium", "Deep"]
 
+from core.logging import get_logger
+
+logger = get_logger(__name__)
+
 MODEL_PATH = os.path.join("models", "skin_tone_rf.joblib")
 
 # HSV skin range (same values used by the try-on skin_mask).
@@ -96,12 +100,12 @@ def load_model():
     if joblib is not None and os.path.exists(MODEL_PATH):
         try:
             _model_cache["model"] = joblib.load(MODEL_PATH)
-            print(f"INFO: Loaded skin-tone Random Forest model from {MODEL_PATH}")
+            logger.info("Loaded skin-tone Random Forest model from %s", MODEL_PATH)
         except Exception as e:
-            print(f"WARN: Failed to load skin-tone model ({e}); using heuristic.")
+            logger.warning("Failed to load skin-tone model (%s); using heuristic.", e)
             _model_cache["model"] = None
     else:
-        print(f"WARN: Skin-tone model not found at {MODEL_PATH}; using heuristic.")
+        logger.warning("Skin-tone model not found at %s; using heuristic.", MODEL_PATH)
     return _model_cache["model"]
 
 
@@ -120,6 +124,6 @@ def predict_skin_tone(img_bgr):
             tone = str(model.predict([features])[0])
             return tone, hex_code
         except Exception as e:
-            print(f"WARN: Skin-tone prediction failed ({e}); using heuristic.")
+            logger.warning("Skin-tone prediction failed (%s); using heuristic.", e)
 
     return _heuristic_tone(mean_bgr), hex_code

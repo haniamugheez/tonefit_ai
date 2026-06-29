@@ -12,6 +12,7 @@ joblib
 # Database & config
 pymysql
 python-dotenv
+pydantic-settings
 
 # Auth
 python-jose[cryptography]

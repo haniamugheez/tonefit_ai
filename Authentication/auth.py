@@ -15,7 +15,6 @@ import time; the application refuses to start if it is missing, ensuring tokens
 are never signed with a default or absent key.
 """
 
-import os
 import hashlib
 from datetime import datetime, timedelta
 from jose import jwt, JWTError
@@ -27,15 +26,17 @@ import Authentication.database as database
 import Authentication.models as models
 import bcrypt
 
+from core.config import settings
 
-SECRET_KEY = os.getenv("JWT_SECRET")
+
+SECRET_KEY = settings.JWT_SECRET
 if not SECRET_KEY:
     raise RuntimeError(
         "JWT_SECRET environment variable is not set. "
         "Set it to a strong random secret before starting the application."
     )
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 90
+ACCESS_TOKEN_EXPIRE_MINUTES = settings.ACCESS_TOKEN_EXPIRE_MINUTES
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 

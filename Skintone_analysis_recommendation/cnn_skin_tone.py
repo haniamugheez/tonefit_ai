@@ -35,6 +35,10 @@ except Exception:
     except Exception:
         Interpreter = None
 
+from core.logging import get_logger
+
+logger = get_logger(__name__)
+
 MODEL_PATH = os.path.join("models", "skin_tone_cnn.tflite")
 IMG_SIZE = (224, 224)
 
@@ -58,11 +62,11 @@ def _load():
             interp = Interpreter(model_path=MODEL_PATH)
             interp.allocate_tensors()
             _cache["interp"] = interp
-            print(f"INFO: Loaded skin-tone CNN (TFLite) from {MODEL_PATH}")
+            logger.info("Loaded skin-tone CNN (TFLite) from %s", MODEL_PATH)
         except Exception as e:
-            print(f"WARN: Failed to load CNN model ({e}); using fallback.")
+            logger.warning("Failed to load CNN model (%s); using fallback.", e)
     else:
-        print(f"WARN: CNN model not found at {MODEL_PATH}; using fallback.")
+        logger.warning("CNN model not found at %s; using fallback.", MODEL_PATH)
     return _cache["interp"]
 
 
@@ -84,7 +88,7 @@ def _predict_cnn(img_bgr):
         cnn_label = CNN_CLASSES[int(np.argmax(probs))]
         return CNN_TO_API.get(cnn_label)
     except Exception as e:
-        print(f"WARN: CNN prediction failed ({e}); using fallback.")
+        logger.warning("CNN prediction failed (%s); using fallback.", e)
         return None
 
 

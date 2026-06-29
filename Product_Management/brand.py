@@ -11,7 +11,6 @@ S3 client and target bucket ("awstonefitai") are configured here from AWS_*
 environment variables.
 """
 
-import os
 import boto3
 from botocore.exceptions import NoCredentialsError
 from fastapi import APIRouter, Depends, HTTPException
@@ -19,6 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from typing import List
 
+from core.config import settings
 from Authentication.database import get_db
 from Authentication import models, schemas
 from Authentication.auth import get_current_user
@@ -26,13 +26,17 @@ from Authentication.auth import get_current_user
 
 
 
+from core.logging import get_logger
+
+logger = get_logger(__name__)
+
 router = APIRouter(prefix="/brands", tags=["brands"])
 
 s3_client = boto3.client(
     's3',
-    aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-    aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-    region_name=os.getenv("AWS_REGION", "eu-north-1")
+    aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+    aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+    region_name=settings.AWS_REGION
 )
 
 BUCKET_NAME = "awstonefitai"
@@ -48,7 +52,7 @@ def generate_presigned_url(s3_url: str) -> str:
     or is not an S3 URL, and falls back to the original URL on any signing error.
     Generated links expire in 604800 seconds (7 days).
     """
-    print(f"DEBUG: Processing URL: {s3_url}")
+    logger.debug("Processing URL: %s", s3_url)
 
     if not s3_url or "amazonaws.com/" not in s3_url:
         return s3_url or "https://via.placeholder.com/150"
@@ -57,17 +61,17 @@ def generate_presigned_url(s3_url: str) -> str:
         # Object key is everything after the "amazonaws.com/" host segment,
         # with any leading slash stripped (e.g. "Party_Wear/dress.jpg").
         object_key = s3_url.split("amazonaws.com/")[-1].lstrip('/')
-        print(f"DEBUG: Extracted Key: {object_key}")
+        logger.debug("Extracted key: %s", object_key)
 
         presigned_url = s3_client.generate_presigned_url(
             'get_object',
             Params={'Bucket': BUCKET_NAME, 'Key': object_key},
             ExpiresIn=604800
         )
-        print(f"DEBUG: Presigned URL generated ✅")
+        logger.debug("Presigned URL generated")
         return presigned_url
     except Exception as e:
-        print(f"ERROR generating presigned URL: {e}")
+        logger.error("Error generating presigned URL: %s", e)
         return s3_url
 
 
@@ -163,13 +167,13 @@ async def get_favorite_brands(
                     result.append(brand_data)
 
                 except Exception as e:
-                    print(f"Error in loop: {e}")
+                    logger.error("Error processing favorite brand entry: %s", e)
                     continue
 
         return result
 
     except Exception as e:
-        print(f"Global error in favorites: {e}")
+        logger.error("Error listing favorite brands: %s", e)
         return []
 
 

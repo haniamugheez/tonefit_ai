@@ -18,6 +18,10 @@ from Authentication.auth import hash_password, verify_password
 from datetime import datetime, timedelta
 import random
 
+from core.logging import get_logger
+
+logger = get_logger(__name__)
+
 
 def get_user_by_email(db: Session, email: str):
     """Return the user matching `email`, or None if no such user exists.
@@ -159,7 +163,7 @@ def send_otp_to_user(db: Session, phone_number: str):
     user.otp_expires_at = datetime.utcnow() + timedelta(minutes=10)
     user.last_otp_sent_at = datetime.utcnow()
     db.commit()
-    print(f"OTP for {phone_number}: {otp}")
+    logger.debug("OTP generated for phone %s", phone_number)
     return True
 
 
