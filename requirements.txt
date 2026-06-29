@@ -8,3 +8,24 @@ easyocr
 langgraph
 scikit-learn
 joblib
+
+# Database & config
+pymysql
+python-dotenv
+
+# Auth
+python-jose[cryptography]
+passlib[bcrypt]
+bcrypt
+
+# AWS S3 + HTTP
+boto3
+requests
+
+# Payments
+stripe
+
+# Skin-tone CNN inference (TFLite). On platforms without a tflite-runtime
+# wheel, the cnn_skin_tone module falls back to tensorflow.lite or the
+# Random-Forest / heuristic path.
+tflite-runtime

@@ -81,8 +81,12 @@ npm i @react-native-ml-kit/selfie-segmentation
 ## Files
 
 - `ARTryOnView.tsx` — the core live AR component (Phase B overlay + Phase C
-  smoothing/occlusion hooks). Reference implementation; wire to your camera
-  permission flow and navigation.
+  smoothing). Reference implementation; wire to your camera permission flow and
+  navigation.
+- `useOcclusionMask.ts` — Phase C: person segmentation mask so arms/hands render
+  in front of the garment (mirrors the backend's `apply_occlusion`).
+- `saveLook.ts` — Phase C: capture the AR view and POST to `/tryon/capture` to
+  store it in the user's try-on history.
 
 ## Phase status
 
