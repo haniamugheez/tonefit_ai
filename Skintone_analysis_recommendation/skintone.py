@@ -27,6 +27,7 @@ from Authentication.auth import get_current_user
 import Authentication.models as models
 from Product_Management.brand import generate_presigned_url
 from Skintone_analysis_recommendation.ml_skin_tone import predict_skin_tone
+from Skintone_analysis_recommendation.cnn_skin_tone import classify_skin_tone
 
 router = APIRouter(prefix="/skintone", tags=["Skintone Analysis"])
 
@@ -46,7 +47,10 @@ def detect_skin_tone_logic(image_path):
     if img is None:
         return None, None
 
-    tone_name, hex_val = predict_skin_tone(img)
+    # Prefer the trained CNN (TFLite) when present; classify_skin_tone falls
+    # back to the Random Forest / heuristic and always returns the existing
+    # API tone vocabulary ("Fair" / "Medium" / "Deep").
+    tone_name, hex_val = classify_skin_tone(img)
     return tone_name, hex_val
 
 
@@ -132,7 +136,10 @@ def detect_skin_tone_logic(image_path):
     if img is None:
         return None, None
 
-    tone_name, hex_val = predict_skin_tone(img)
+    # Prefer the trained CNN (TFLite) when present; classify_skin_tone falls
+    # back to the Random Forest / heuristic and always returns the existing
+    # API tone vocabulary ("Fair" / "Medium" / "Deep").
+    tone_name, hex_val = classify_skin_tone(img)
     return tone_name, hex_val
 
 

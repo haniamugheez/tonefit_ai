@@ -571,3 +571,50 @@ async def get_tryon_history(
             for r in records
         ]
     }
+
+
+@router.get("/asset/{product_id}")
+async def get_tryon_asset(
+    product_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    """Return the AR garment asset for on-device (React Native) live try-on.
+
+    Additive endpoint for the mobile AR engine: it returns a presigned URL to
+    the transparent garment cutout plus the anchor metadata the client uses to
+    warp the garment onto the tracked body. The warp constants mirror the
+    server-side ``assemble_layer`` so on-device and server renders agree.
+    """
+    product = db.query(models.Product).filter(
+        models.Product.id == product_id
+    ).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found.")
+
+    # Cutouts are uploaded by scripts/import_catalog.py under a parallel prefix:
+    #   catalog/<cat>/<file>            (original)
+    #   catalog_cutouts/<cat>/<file>.png (transparent cutout)
+    raw_url = product.image_url or ""
+    if "amazonaws.com/" in raw_url:
+        key = raw_url.split("amazonaws.com/")[-1].lstrip("/")
+        cutout_key = key.replace("catalog/", "catalog_cutouts/", 1) + ".png"
+        cutout_pseudo_url = f"https://{BUCKET_NAME}.s3.amazonaws.com/{cutout_key}"
+        cutout_url = generate_presigned_url(cutout_pseudo_url)
+    else:
+        # Fallback: no cutout available, hand back the (presigned) original.
+        cutout_url = generate_presigned_url(raw_url)
+
+    return {
+        "status": "success",
+        "product_id": product.id,
+        "name": product.name,
+        "cutout_url": cutout_url,
+        # Body-anchor hints consumed by the RN overlay (match assemble_layer).
+        "anchors": {
+            "shoulder_width_scale": 1.35,
+            "hip_width_scale": 1.25,
+            "length_scale": 0.45,
+            "collar_lift": 0.08
+        }
+    }
