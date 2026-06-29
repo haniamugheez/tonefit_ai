@@ -18,7 +18,7 @@ import numpy as np
 
 
 def check_ranking():
-    from Skintone_analysis_recommendation.recommendation_engine import rank_products
+    from app.services.recommendation import rank_products
     prods = [
         {"id": 1, "primary_color": "Gray"},
         {"id": 2, "primary_color": "Navy"},
@@ -38,7 +38,7 @@ def _synthetic_face(bgr=(150, 170, 200)):
 
 
 def check_ml_skin_tone():
-    from Skintone_analysis_recommendation.ml_skin_tone import predict_skin_tone
+    from app.services.ml_skin_tone import predict_skin_tone
     tone, hexc = predict_skin_tone(_synthetic_face())
     ok = tone in ("Fair", "Medium", "Deep") and isinstance(hexc, str)
     print(f"[2] ml_skin_tone (RF)  : {'OK' if ok else 'FAIL'}  tone={tone} hex={hexc}")
@@ -47,7 +47,7 @@ def check_ml_skin_tone():
 
 def check_cnn():
     import os
-    from Skintone_analysis_recommendation import cnn_skin_tone
+    from app.services import cnn_skin_tone
     present = os.path.exists(cnn_skin_tone.MODEL_PATH)
     tone, hexc = cnn_skin_tone.classify_skin_tone(_synthetic_face())
     ok = tone in ("Fair", "Medium", "Deep")

@@ -38,12 +38,12 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from sqlalchemy import text
-from Authentication.database import SessionLocal, engine
-from Product_Management.brand import s3_client, BUCKET_NAME
+from app.db.session import SessionLocal, engine
+from app.utils.s3 import s3_client, BUCKET_NAME
 
 # Reuse the exact cutout logic the AR pipeline uses, so the catalog cutouts
 # match what the try-on expects.
-from TryOn_Management.tryon import garment_cutout
+from app.api.tryon import garment_cutout
 
 
 def ensure_color_columns():
