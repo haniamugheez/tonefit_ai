@@ -39,6 +39,7 @@ class CheckoutDetails(BaseModel):
     expiry_date: Optional[str] = None
     cvv: Optional[str] = None
 
+
 class AddressCreate(BaseModel):
     full_name: str
     phone_number: str
@@ -47,6 +48,7 @@ class AddressCreate(BaseModel):
     area_code: Optional[str] = None
     complete_address: str
     label: str = "Home"
+
 
 class ReviewCreate(BaseModel):
     brand_name: str
@@ -58,7 +60,7 @@ class ReviewCreate(BaseModel):
 async def process_checkout(
     details: CheckoutDetails,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     """Convert the authenticated user's cart into a confirmed order.
 
@@ -69,18 +71,19 @@ async def process_checkout(
 
     Returns the new order id, computed total, and a confirmation message.
     """
-    cart_items = db.query(models.Cart).filter(
-        models.Cart.user_id == current_user.id
-    ).all()
+    cart_items = (
+        db.query(models.Cart).filter(models.Cart.user_id == current_user.id).all()
+    )
 
     if not cart_items:
-        raise HTTPException(status_code=400, detail="Checkout failed. Your cart is empty.")
+        raise HTTPException(
+            status_code=400, detail="Checkout failed. Your cart is empty."
+        )
 
     if details.payment_method == "Debit/Credit Card":
         if not details.card_number or not details.expiry_date or not details.cvv:
             raise HTTPException(
-                status_code=400,
-                detail="Please fill in all card details."
+                status_code=400, detail="Please fill in all card details."
             )
 
     # Compute the order total up front so it can be persisted on the Order
@@ -89,19 +92,20 @@ async def process_checkout(
     cart_with_products = []
 
     for item in cart_items:
-        product_details = db.query(models.Product).filter(
-            models.Product.id == item.product_id
-        ).first()
+        product_details = (
+            db.query(models.Product)
+            .filter(models.Product.id == item.product_id)
+            .first()
+        )
 
         if not product_details:
             raise HTTPException(
-                status_code=404,
-                detail=f"Product ID {item.product_id} not found."
+                status_code=404, detail=f"Product ID {item.product_id} not found."
             )
 
         # Product prices may be stored as comma-formatted strings (e.g.
         # "1,299"); strip the thousands separators before converting to float.
-        clean_price = float(str(product_details.price).replace(',', '').strip())
+        clean_price = float(str(product_details.price).replace(",", "").strip())
         item_subtotal = clean_price * item.quantity
         total_amount += item_subtotal
         cart_with_products.append((item, product_details, item_subtotal, clean_price))
@@ -111,7 +115,7 @@ async def process_checkout(
         delivery_address=details.delivery_address,
         payment_method=details.payment_method,
         status="Pending",
-        total_amount=total_amount
+        total_amount=total_amount,
     )
     db.add(new_order)
     db.flush()
@@ -126,12 +130,12 @@ async def process_checkout(
             subtotal=item_subtotal,
             main_category=product_details.main_category,
             sub_category=product_details.sub_category,
-            brand_name=product_details.brand_name
+            brand_name=product_details.brand_name,
         )
         db.add(order_item)
 
         # Tailor the notification copy for AI-recommended products.
-        is_rec = getattr(product_details, 'is_recommended', False)
+        is_rec = getattr(product_details, "is_recommended", False)
         if is_rec:
             notif_msg = f"Your recommended item from {product_details.brand_name} is successfully purchased!"
             notif_title = "Recommended Product Purchased ✨"
@@ -140,10 +144,7 @@ async def process_checkout(
             notif_title = "Order Placed Successfully 🛍️"
 
         new_notification = models.Notification(
-            user_id=current_user.id,
-            title=notif_title,
-            message=notif_msg,
-            is_read=False
+            user_id=current_user.id, title=notif_title, message=notif_msg, is_read=False
         )
         db.add(new_notification)
 
@@ -155,30 +156,31 @@ async def process_checkout(
         "order_id": new_order.id,
         "total_amount": total_amount,
         "message": f"Your order via {details.payment_method} has been confirmed!",
-        "delivery_to": details.delivery_address
+        "delivery_to": details.delivery_address,
     }
 
 
 @router.get("/notifications")
 async def get_user_notifications(
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)
 ):
     """Return the authenticated user's notifications, newest first.
 
     Requires authentication. Read-only.
     """
-    notifications = db.query(models.Notification).filter(
-        models.Notification.user_id == current_user.id
-    ).order_by(models.Notification.created_at.desc()).all()
+    notifications = (
+        db.query(models.Notification)
+        .filter(models.Notification.user_id == current_user.id)
+        .order_by(models.Notification.created_at.desc())
+        .all()
+    )
 
     return notifications
 
 
 @router.put("/notifications/read-all")
 async def mark_all_notifications_as_read(
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)
 ):
     """Mark all of the authenticated user's unread notifications as read.
 
@@ -186,7 +188,7 @@ async def mark_all_notifications_as_read(
     """
     db.query(models.Notification).filter(
         models.Notification.user_id == current_user.id,
-        models.Notification.is_read == False
+        models.Notification.is_read == False,
     ).update({"is_read": True}, synchronize_session=False)
 
     db.commit()
@@ -197,16 +199,13 @@ async def mark_all_notifications_as_read(
 async def add_delivery_address(
     address_data: AddressCreate,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     """Create and persist a new delivery address for the authenticated user.
 
     Requires authentication. Commits the new address and returns it.
     """
-    new_address = models.UserAddress(
-        user_id=current_user.id,
-        **address_data.dict()
-    )
+    new_address = models.UserAddress(user_id=current_user.id, **address_data.dict())
     db.add(new_address)
     db.commit()
     db.refresh(new_address)
@@ -215,16 +214,17 @@ async def add_delivery_address(
 
 @router.get("/addresses")
 async def get_saved_addresses(
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)
 ):
     """Return all saved delivery addresses for the authenticated user.
 
     Requires authentication. Read-only.
     """
-    addresses = db.query(models.UserAddress).filter(
-        models.UserAddress.user_id == current_user.id
-    ).all()
+    addresses = (
+        db.query(models.UserAddress)
+        .filter(models.UserAddress.user_id == current_user.id)
+        .all()
+    )
     return addresses
 
 
@@ -232,7 +232,7 @@ async def get_saved_addresses(
 async def get_my_orders(
     status: str,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     """Return the authenticated user's orders filtered by status.
 
@@ -240,10 +240,11 @@ async def get_my_orders(
     recomputed from the current product prices rather than trusting the
     values stored on the order, so the response reflects up-to-date pricing.
     """
-    orders = db.query(models.Order).filter(
-        models.Order.user_id == current_user.id,
-        models.Order.status == status
-    ).all()
+    orders = (
+        db.query(models.Order)
+        .filter(models.Order.user_id == current_user.id, models.Order.status == status)
+        .all()
+    )
 
     result = []
     for order in orders:
@@ -252,36 +253,42 @@ async def get_my_orders(
         order_total = 0
 
         for item in order.items:
-            product = db.query(models.Product).filter(
-                models.Product.id == item.product_id
-            ).first()
+            product = (
+                db.query(models.Product)
+                .filter(models.Product.id == item.product_id)
+                .first()
+            )
 
             # Product prices may be comma-formatted strings; strip separators
             # before converting to float. Missing products fall back to 0.
             if product:
-                clean_price = float(str(product.price).replace(',', ''))
+                clean_price = float(str(product.price).replace(",", ""))
             else:
                 clean_price = 0.0
 
             item_subtotal = clean_price * item.quantity
             order_total += item_subtotal
 
-            items_list.append({
-                "product_id": item.product_id,
-                "quantity": item.quantity,
-                "price": clean_price,
-                "subtotal": item_subtotal
-            })
+            items_list.append(
+                {
+                    "product_id": item.product_id,
+                    "quantity": item.quantity,
+                    "price": clean_price,
+                    "subtotal": item_subtotal,
+                }
+            )
 
-        result.append({
-            "order_id": order.id,
-            "total_amount": order_total,
-            "delivery_address": order.delivery_address,
-            "payment_method": order.payment_method,
-            "status": order.status,
-            "created_at": order.created_at,
-            "items": items_list
-        })
+        result.append(
+            {
+                "order_id": order.id,
+                "total_amount": order_total,
+                "delivery_address": order.delivery_address,
+                "payment_method": order.payment_method,
+                "status": order.status,
+                "created_at": order.created_at,
+                "items": items_list,
+            }
+        )
     return result
 
 
@@ -290,16 +297,14 @@ async def update_order_status(
     order_id: int,
     new_status: str,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     """Update the status of an existing order by id.
 
     Requires authentication. Raises 404 if the order does not exist;
     otherwise sets the new status and commits.
     """
-    order = db.query(models.Order).filter(
-        models.Order.id == order_id
-    ).first()
+    order = db.query(models.Order).filter(models.Order.id == order_id).first()
 
     if not order:
         raise HTTPException(status_code=404, detail="Order not found.")
@@ -313,7 +318,7 @@ async def update_order_status(
 async def submit_product_review(
     review: ReviewCreate,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     """Persist a product review submitted by the authenticated user.
 
@@ -321,9 +326,7 @@ async def submit_product_review(
     confirmation message.
     """
     new_review = models.ProductReview(
-        user_id=current_user.id,
-        rating=review.rating,
-        comment=review.comment
+        user_id=current_user.id, rating=review.rating, comment=review.comment
     )
     db.add(new_review)
     db.commit()
@@ -332,8 +335,7 @@ async def submit_product_review(
 
 @router.post("/create-intent")
 async def create_payment_intent(
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)
 ):
     """Create a Stripe PaymentIntent for the authenticated user's cart total.
 
@@ -341,20 +343,22 @@ async def create_payment_intent(
     cart total from product prices, and creates a PaymentIntent in PKR.
     Returns the PaymentIntent client secret for the frontend to confirm.
     """
-    cart_items = db.query(models.Cart).filter(
-        models.Cart.user_id == current_user.id
-    ).all()
+    cart_items = (
+        db.query(models.Cart).filter(models.Cart.user_id == current_user.id).all()
+    )
 
     if not cart_items:
         raise HTTPException(status_code=400, detail="Cart is empty")
 
     total_amount = 0
     for item in cart_items:
-        product = db.query(models.Product).filter(
-            models.Product.id == item.product_id
-        ).first()
+        product = (
+            db.query(models.Product)
+            .filter(models.Product.id == item.product_id)
+            .first()
+        )
         if product:
-            total_amount += (product.price * item.quantity)
+            total_amount += product.price * item.quantity
 
     # Stripe expects the amount in the currency's smallest unit (paisa for PKR).
     amount_in_paisa = int(total_amount * 100)
@@ -362,7 +366,7 @@ async def create_payment_intent(
     try:
         intent = stripe.PaymentIntent.create(
             amount=amount_in_paisa,
-            currency='pkr',
+            currency="pkr",
             automatic_payment_methods={"enabled": True},
         )
         return {"client_secret": intent.client_secret}

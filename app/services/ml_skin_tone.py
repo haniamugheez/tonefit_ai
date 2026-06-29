@@ -49,7 +49,7 @@ def _skin_pixels(img_bgr, use_mask=True):
         pixels = img_bgr[mask > 0]
         if pixels.shape[0] >= 50:
             return pixels
-    roi = img_bgr[h // 3:2 * h // 3, w // 3:2 * w // 3]
+    roi = img_bgr[h // 3 : 2 * h // 3, w // 3 : 2 * w // 3]
     return roi.reshape(-1, 3)
 
 
@@ -70,8 +70,7 @@ def extract_features(img_bgr, use_mask=True):
     mean_bgr = pixels.reshape(-1, 3).mean(axis=0)
 
     features = np.array(
-        [mean_lab[0], mean_lab[1], mean_lab[2],
-         mean_hsv[0], mean_hsv[1], mean_hsv[2]],
+        [mean_lab[0], mean_lab[1], mean_lab[2], mean_hsv[0], mean_hsv[1], mean_hsv[2]],
         dtype=float,
     )
     return features, mean_bgr

@@ -35,6 +35,7 @@ import cv2
 import numpy as np
 
 from dotenv import load_dotenv
+
 load_dotenv()
 
 from sqlalchemy import text
@@ -66,7 +67,9 @@ def stable_id(row):
 
 
 def s3_upload_bytes(data: bytes, key: str, content_type: str) -> str:
-    s3_client.put_object(Bucket=BUCKET_NAME, Key=key, Body=data, ContentType=content_type)
+    s3_client.put_object(
+        Bucket=BUCKET_NAME, Key=key, Body=data, ContentType=content_type
+    )
     return f"https://{BUCKET_NAME}.s3.amazonaws.com/{key}"
 
 
@@ -98,7 +101,8 @@ def process_row(db, row):
     s3_upload_bytes(cut_buf.tobytes(), cutout_key, "image/png")
 
     # 3. Upsert product row
-    db.execute(text("""
+    db.execute(
+        text("""
         INSERT INTO products
             (id, name, image_url, sub_category, main_category, brand_name, price,
              primary_color, color_hex)
@@ -110,17 +114,19 @@ def process_row(db, row):
             sub_category=VALUES(sub_category), main_category=VALUES(main_category),
             brand_name=VALUES(brand_name), price=VALUES(price),
             primary_color=VALUES(primary_color), color_hex=VALUES(color_hex)
-    """), {
-        "id": pid,
-        "name": row.get("image_name", "Dress"),
-        "image_url": orig_url,
-        "sub_category": row.get("sub_category"),
-        "main_category": row.get("main_category"),
-        "brand_name": row.get("brand_name"),
-        "price": row.get("price", "0"),
-        "primary_color": row.get("primary_color"),
-        "color_hex": row.get("color_hex"),
-    })
+    """),
+        {
+            "id": pid,
+            "name": row.get("image_name", "Dress"),
+            "image_url": orig_url,
+            "sub_category": row.get("sub_category"),
+            "main_category": row.get("main_category"),
+            "brand_name": row.get("brand_name"),
+            "price": row.get("price", "0"),
+            "primary_color": row.get("primary_color"),
+            "color_hex": row.get("color_hex"),
+        },
+    )
     return True
 
 

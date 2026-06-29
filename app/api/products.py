@@ -22,8 +22,7 @@ router = APIRouter(prefix="/products", tags=["Product Inventory"])
 
 @router.get("/all-products")
 async def get_all_products(
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)
 ):
     """List up to 50 catalog products (authenticated).
 
@@ -38,15 +37,17 @@ async def get_all_products(
     rows = db.execute(sql_query).fetchall()
     result = []
     for row in rows:
-        result.append({
-            "id": row[0],
-            "name": row[1],
-            "image_url": generate_presigned_url(row[2]),
-            "sub_category": row[3],
-            "main_category": row[4],
-            "brand_name": row[5],
-            "price": row[6]
-        })
+        result.append(
+            {
+                "id": row[0],
+                "name": row[1],
+                "image_url": generate_presigned_url(row[2]),
+                "sub_category": row[3],
+                "main_category": row[4],
+                "brand_name": row[5],
+                "price": row[6],
+            }
+        )
     return result
 
 
@@ -56,20 +57,18 @@ async def get_all_products(
 async def get_product_sizes(
     product_id: int,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     """Return a product's name, base price, and the catalog's standard sizes.
 
     Requires a valid authenticated user. Raises 404 if the product is unknown.
     """
-    product = db.query(models.Product).filter(
-        models.Product.id == product_id
-    ).first()
+    product = db.query(models.Product).filter(models.Product.id == product_id).first()
     if not product:
         raise HTTPException(status_code=404, detail="Product not found.")
     return {
         "product_id": product_id,
         "product_name": product.name,
         "base_price": product.price,
-        "available_sizes": ["S", "M", "L", "XL"]
+        "available_sizes": ["S", "M", "L", "XL"],
     }

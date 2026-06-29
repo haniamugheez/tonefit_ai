@@ -14,10 +14,10 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 
 s3_client = boto3.client(
-    's3',
+    "s3",
     aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
     aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-    region_name=settings.AWS_REGION
+    region_name=settings.AWS_REGION,
 )
 
 BUCKET_NAME = "awstonefitai"
@@ -38,13 +38,13 @@ def generate_presigned_url(s3_url: str) -> str:
     try:
         # Object key is everything after the "amazonaws.com/" host segment,
         # with any leading slash stripped (e.g. "Party_Wear/dress.jpg").
-        object_key = s3_url.split("amazonaws.com/")[-1].lstrip('/')
+        object_key = s3_url.split("amazonaws.com/")[-1].lstrip("/")
         logger.debug("Extracted key: %s", object_key)
 
         presigned_url = s3_client.generate_presigned_url(
-            'get_object',
-            Params={'Bucket': BUCKET_NAME, 'Key': object_key},
-            ExpiresIn=604800
+            "get_object",
+            Params={"Bucket": BUCKET_NAME, "Key": object_key},
+            ExpiresIn=604800,
         )
         logger.debug("Presigned URL generated")
         return presigned_url

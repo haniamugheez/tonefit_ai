@@ -28,7 +28,6 @@ import bcrypt
 
 from app.core.config import settings
 
-
 SECRET_KEY = settings.JWT_SECRET
 if not SECRET_KEY:
     raise RuntimeError(
@@ -60,6 +59,7 @@ def _prehash(password: str) -> bytes:
     """
     return hashlib.sha256(password.encode("utf-8")).hexdigest().encode("utf-8")
 
+
 def validate_password(password: str) -> bool:
     """Enforce password policy before hashing.
 
@@ -80,6 +80,7 @@ def validate_password(password: str) -> bool:
         raise ValueError("Password cannot be longer than 72 characters")
     return True
 
+
 def hash_password(password: str) -> str:
     """Validate and hash a plaintext password for storage.
 
@@ -96,6 +97,7 @@ def hash_password(password: str) -> str:
     hashed = bcrypt.hashpw(_prehash(password), bcrypt.gensalt())
     return hashed.decode("utf-8")
 
+
 def verify_password(password: str, hashed: str) -> bool:
     """Verify a plaintext password against a stored bcrypt hash.
 
@@ -108,8 +110,9 @@ def verify_password(password: str, hashed: str) -> bool:
     return bcrypt.checkpw(_prehash(password), hashed.encode("utf-8"))
 
 
-
-def create_access_token(data: dict, expires_minutes: int = ACCESS_TOKEN_EXPIRE_MINUTES) -> str:
+def create_access_token(
+    data: dict, expires_minutes: int = ACCESS_TOKEN_EXPIRE_MINUTES
+) -> str:
     """Create a signed JWT access token.
 
     Copies the provided claims and adds an ``exp`` expiry, then signs the token
@@ -139,10 +142,11 @@ def authenticate_user(db: Session, email: str, password: str):
         The matching User instance on success, or False if no active user
         matches or the password is incorrect.
     """
-    user = db.query(models.User).filter(
-        models.User.email == email,
-        models.User.is_deleted != True
-    ).first()
+    user = (
+        db.query(models.User)
+        .filter(models.User.email == email, models.User.is_deleted != True)
+        .first()
+    )
     if not user:
         return False
     if not verify_password(password, user.password):
@@ -150,7 +154,9 @@ def authenticate_user(db: Session, email: str, password: str):
     return user
 
 
-def get_current_user(db: Session = Depends(database.get_db), token: str = Depends(oauth2_scheme)):
+def get_current_user(
+    db: Session = Depends(database.get_db), token: str = Depends(oauth2_scheme)
+):
     """FastAPI dependency that resolves the authenticated user from a bearer token.
 
     Decodes and validates the JWT, extracts the subject (email) claim, and
@@ -182,11 +188,12 @@ def get_current_user(db: Session = Depends(database.get_db), token: str = Depend
         raise credentials_exception
     return user
 
+
 # Registered at /auth/login because main.py includes this router with prefix="/auth".
 @router.post("/login")
 def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
-    db: Session = Depends(database.get_db)
+    db: Session = Depends(database.get_db),
 ):
     """Authenticate credentials and issue a bearer access token.
 
@@ -207,19 +214,18 @@ def login(
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password"
+            detail="Incorrect email or password",
         )
 
-    if hasattr(user, 'is_deleted') and user.is_deleted:
+    if hasattr(user, "is_deleted") and user.is_deleted:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="This account has been deleted"
+            detail="This account has been deleted",
         )
 
-    if hasattr(user, 'is_active') and not user.is_active:
+    if hasattr(user, "is_active") and not user.is_active:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Please verify your OTP first"
+            status_code=status.HTTP_403_FORBIDDEN, detail="Please verify your OTP first"
         )
 
     access_token = create_access_token(data={"sub": user.email})

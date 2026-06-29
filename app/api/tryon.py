@@ -52,6 +52,7 @@ logger = get_logger(__name__)
 
 POSE_PATH = "models/pose_landmarker_heavy.task"
 
+
 def ensure_pose_model():
     """Validate that the MediaPipe pose-landmarker model file is present.
 
@@ -65,6 +66,7 @@ def ensure_pose_model():
             "pose_landmarker/pose_landmarker_heavy/float16/latest/pose_landmarker_heavy.task"
         )
 
+
 def read_image_from_url(url: str):
     """Download and decode a garment image from a (presigned) URL.
 
@@ -74,7 +76,7 @@ def read_image_from_url(url: str):
     """
     try:
         logger.debug("Downloading: %s", url[:80])
-        encoded_url = quote(url, safe=':/?=&+%')
+        encoded_url = quote(url, safe=":/?=&+%")
         response = requests.get(encoded_url, timeout=15)
         logger.debug("Download status: %s", response.status_code)
         if response.status_code != 200:
@@ -90,6 +92,7 @@ def read_image_from_url(url: str):
     except Exception as e:
         logger.error("Error reading image: %s", e)
         return None
+
 
 def _white_bg_alpha(bgr: np.ndarray) -> np.ndarray:
     """Fallback cutout: treat a bright/near-white studio background as transparent.
@@ -126,9 +129,9 @@ def garment_cutout(dress_img: np.ndarray) -> np.ndarray:
         rect = (mx, my, w - 2 * mx, h - 2 * my)
         cv2.grabCut(bgr, mask, rect, bgd_model, fgd_model, 5, cv2.GC_INIT_WITH_RECT)
 
-        alpha = np.where(
-            (mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0
-        ).astype(np.uint8)
+        alpha = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(
+            np.uint8
+        )
 
         kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
         alpha = cv2.morphologyEx(alpha, cv2.MORPH_OPEN, kernel)
@@ -144,6 +147,7 @@ def garment_cutout(dress_img: np.ndarray) -> np.ndarray:
     rgba = cv2.cvtColor(bgr, cv2.COLOR_BGR2BGRA)
     rgba[:, :, 3] = alpha
     return rgba
+
 
 def bake_shading(rgba: np.ndarray) -> np.ndarray:
     """Stage 3 (shading): add subtle depth to the garment BGRA image.
@@ -172,12 +176,14 @@ def bake_shading(rgba: np.ndarray) -> np.ndarray:
         ).astype(np.uint8)
     return rgba
 
+
 class _PointSmoother:
     """Exponential moving-average smoother for landmark points.
 
     Stabilizes per-landmark pixel coordinates across detections so the warped
     garment does not jitter between frames.
     """
+
     def __init__(self, alpha: float = 0.4):
         self.alpha = alpha
         self._state: dict = {}
@@ -191,9 +197,11 @@ class _PointSmoother:
             self._state[key] = self.alpha * p + (1 - self.alpha) * self._state[key]
         return self._state[key]
 
+
 def _build_controls(P: dict, shoulder_w: float, hip_w: float) -> dict:
     """Stage 4: bundle landmark points and body widths into a control structure."""
     return {"P": P, "shoulder_w": shoulder_w, "hip_w": hip_w}
+
 
 def _sample_controls(ctrl: dict, n: int):
     """Stage 4: sample ``n`` interpolated points down each body side.
@@ -205,6 +213,7 @@ def _sample_controls(ctrl: dict, n: int):
     L = np.linspace(P["Lsh"], P["Lhip"], n)
     R = np.linspace(P["Rsh"], P["Rhip"], n)
     return L, R
+
 
 def assemble_layer(rgba: np.ndarray, L, R, H: int, W: int) -> np.ndarray:
     """Stage 4: warp the garment onto the body using shoulder/hip landmarks.
@@ -239,7 +248,9 @@ def assemble_layer(rgba: np.ndarray, L, R, H: int, W: int) -> np.ndarray:
         dst = np.float32([tl, tr, bl, br])
         M = cv2.getPerspectiveTransform(src, dst)
         layer = cv2.warpPerspective(
-            rgba, M, (W, H),
+            rgba,
+            M,
+            (W, H),
             flags=cv2.INTER_LINEAR,
             borderMode=cv2.BORDER_CONSTANT,
             borderValue=(0, 0, 0, 0),
@@ -255,15 +266,17 @@ def assemble_layer(rgba: np.ndarray, L, R, H: int, W: int) -> np.ndarray:
             )
     return layer
 
+
 def match_lighting(layer: np.ndarray, frame: np.ndarray):
     """Stage 5: scale the garment's brightness to match the scene's average."""
     if layer[:, :, 3].max() == 0:
         return
     avg_brightness = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).mean() / 128.0
     for c in range(3):
-        layer[:, :, c] = np.clip(
-            layer[:, :, c] * avg_brightness, 0, 255
-        ).astype(np.uint8)
+        layer[:, :, c] = np.clip(layer[:, :, c] * avg_brightness, 0, 255).astype(
+            np.uint8
+        )
+
 
 def skin_mask(frame: np.ndarray) -> np.ndarray:
     """Stage 5: detect skin regions in the frame via HSV thresholding."""
@@ -271,6 +284,7 @@ def skin_mask(frame: np.ndarray) -> np.ndarray:
     lower = np.array([0, 20, 70], dtype=np.uint8)
     upper = np.array([20, 255, 255], dtype=np.uint8)
     return cv2.inRange(hsv, lower, upper)
+
 
 def apply_occlusion(layer: np.ndarray, person_mask, skin_m: np.ndarray):
     """Stage 5: cut skin pixels out of the garment's alpha so limbs occlude it.
@@ -282,6 +296,7 @@ def apply_occlusion(layer: np.ndarray, person_mask, skin_m: np.ndarray):
         return
     occlusion = cv2.bitwise_and(person_mask, skin_m)
     layer[:, :, 3] = cv2.subtract(layer[:, :, 3], occlusion)
+
 
 def draw_contact_shadow(frame: np.ndarray, layer: np.ndarray):
     """Stage 5: darken the frame beneath the garment silhouette to ground it.
@@ -296,8 +311,9 @@ def draw_contact_shadow(frame: np.ndarray, layer: np.ndarray):
     shadow = cv2.GaussianBlur(alpha, (31, 31), 0).astype(np.float32) / 255.0
     shift = max(2, int(frame.shape[0] * 0.01))
     shadow = np.roll(shadow, shift, axis=0)  # offset downward
-    shadow = (shadow * 0.35)[:, :, None]      # shadow strength
+    shadow = (shadow * 0.35)[:, :, None]  # shadow strength
     frame[:] = (frame.astype(np.float32) * (1.0 - shadow)).astype(np.uint8)
+
 
 def composite_over(frame: np.ndarray, layer: np.ndarray):
     """Stage 5: alpha-composite the garment layer over the frame in place."""
@@ -340,7 +356,7 @@ async def save_tryon_image(
     product_id: int,
     image_file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     """Run the full AR try-on pipeline and persist the rendered result.
 
@@ -357,7 +373,9 @@ async def save_tryon_image(
 
     Side effects: writes to S3 or local disk and inserts a ``TryOnHistory`` row.
     """
-    product_query = text("SELECT image_url, name FROM products WHERE id = :p_id LIMIT 1")
+    product_query = text(
+        "SELECT image_url, name FROM products WHERE id = :p_id LIMIT 1"
+    )
     product_row = db.execute(product_query, {"p_id": product_id}).fetchone()
 
     if not product_row:
@@ -365,7 +383,7 @@ async def save_tryon_image(
             "status": "failed",
             "error_type": "product_not_found",
             "message": "Product not found.",
-            "data": None
+            "data": None,
         }
 
     dress_url = generate_presigned_url(product_row.image_url)
@@ -382,7 +400,7 @@ async def save_tryon_image(
             "status": "failed",
             "error_type": "invalid_file",
             "message": "Invalid image file.",
-            "data": None
+            "data": None,
         }
 
     H, W = frame.shape[:2]
@@ -394,20 +412,19 @@ async def save_tryon_image(
             "status": "failed",
             "error_type": "model_missing",
             "message": str(e),
-            "data": None
+            "data": None,
         }
 
     pose = mp_vision.PoseLandmarker.create_from_options(
         mp_vision.PoseLandmarkerOptions(
             base_options=mp_python.BaseOptions(model_asset_path=POSE_PATH),
             running_mode=mp_vision.RunningMode.IMAGE,
-            output_segmentation_masks=True
+            output_segmentation_masks=True,
         )
     )
 
     mp_img = mp.Image(
-        image_format=mp.ImageFormat.SRGB,
-        data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     )
     res = pose.detect(mp_img)
 
@@ -416,7 +433,7 @@ async def save_tryon_image(
             "status": "failed",
             "error_type": "no_human_detected",
             "message": "No human detected!",
-            "data": None
+            "data": None,
         }
 
     lm = res.pose_landmarks[0]
@@ -428,7 +445,7 @@ async def save_tryon_image(
             "status": "failed",
             "error_type": "low_visibility",
             "message": "Too far! Come closer.",
-            "data": None
+            "data": None,
         }
 
     dress_img = read_image_from_url(dress_url)
@@ -437,7 +454,7 @@ async def save_tryon_image(
             "status": "failed",
             "error_type": "dress_image_missing",
             "message": "Failed to load the dress image from server.",
-            "data": None
+            "data": None,
         }
 
     rgba = bake_shading(garment_cutout(dress_img))
@@ -447,8 +464,8 @@ async def save_tryon_image(
         return smoother.smooth(key, (lm[i].x * W, lm[i].y * H))
 
     P = {
-        "Lsh":  pt(11, "Lsh"),
-        "Rsh":  pt(12, "Rsh"),
+        "Lsh": pt(11, "Lsh"),
+        "Rsh": pt(12, "Rsh"),
         "Lhip": pt(23, "Lhip"),
         "Rhip": pt(24, "Rhip"),
     }
@@ -489,9 +506,7 @@ async def save_tryon_image(
         stored_ref = file_path
 
     new_tryon = models.TryOnHistory(
-        user_id=current_user.id,
-        product_id=product_id,
-        tryon_image_url=stored_ref
+        user_id=current_user.id, product_id=product_id, tryon_image_url=stored_ref
     )
     db.add(new_tryon)
     db.commit()
@@ -505,8 +520,8 @@ async def save_tryon_image(
             "id": new_tryon.id,
             "user_id": new_tryon.user_id,
             "product_id": new_tryon.product_id,
-            "tryon_image_url": f"/tryon/result/{new_tryon.id}"
-        }
+            "tryon_image_url": f"/tryon/result/{new_tryon.id}",
+        },
     }
 
 
@@ -514,7 +529,7 @@ async def save_tryon_image(
 async def get_tryon_result(
     tryon_id: int,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     """Serve a previously rendered try-on image by record id.
 
@@ -526,9 +541,9 @@ async def get_tryon_result(
     ``FileResponse``); newer records store an S3 object key (streamed via
     ``Response`` after fetching from S3).
     """
-    record = db.query(models.TryOnHistory).filter(
-        models.TryOnHistory.id == tryon_id
-    ).first()
+    record = (
+        db.query(models.TryOnHistory).filter(models.TryOnHistory.id == tryon_id).first()
+    )
 
     if not record:
         raise HTTPException(status_code=404, detail="Try-on record not found.")
@@ -551,8 +566,7 @@ async def get_tryon_result(
 
 @router.get("/history")
 async def get_tryon_history(
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)
 ):
     """List the authenticated user's try-on renders, newest first.
 
@@ -560,9 +574,12 @@ async def get_tryon_history(
     Each entry exposes a ``/tryon/result/{id}`` URL rather than the raw storage
     reference. Read-only (no side effects).
     """
-    records = db.query(models.TryOnHistory).filter(
-        models.TryOnHistory.user_id == current_user.id
-    ).order_by(models.TryOnHistory.id.desc()).all()
+    records = (
+        db.query(models.TryOnHistory)
+        .filter(models.TryOnHistory.user_id == current_user.id)
+        .order_by(models.TryOnHistory.id.desc())
+        .all()
+    )
 
     return {
         "status": "success",
@@ -570,10 +587,10 @@ async def get_tryon_history(
             {
                 "id": r.id,
                 "product_id": r.product_id,
-                "tryon_image_url": f"/tryon/result/{r.id}"
+                "tryon_image_url": f"/tryon/result/{r.id}",
             }
             for r in records
-        ]
+        ],
     }
 
 
@@ -581,7 +598,7 @@ async def get_tryon_history(
 async def get_tryon_asset(
     product_id: int,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     """Return the AR garment asset for on-device (React Native) live try-on.
 
@@ -590,9 +607,7 @@ async def get_tryon_asset(
     warp the garment onto the tracked body. The warp constants mirror the
     server-side ``assemble_layer`` so on-device and server renders agree.
     """
-    product = db.query(models.Product).filter(
-        models.Product.id == product_id
-    ).first()
+    product = db.query(models.Product).filter(models.Product.id == product_id).first()
     if not product:
         raise HTTPException(status_code=404, detail="Product not found.")
 
@@ -619,6 +634,6 @@ async def get_tryon_asset(
             "shoulder_width_scale": 1.35,
             "hip_width_scale": 1.25,
             "length_scale": 0.45,
-            "collar_lift": 0.08
-        }
+            "collar_lift": 0.08,
+        },
     }

@@ -17,19 +17,19 @@ from app.core.config import settings
 DATABASE_URL = settings.database_url
 
 
-
 # Engine tuned for a managed/remote DB: liveness check before each checkout,
 # hourly connection recycling, and a generous connect timeout.
 engine = create_engine(
     DATABASE_URL,
     echo=False,
-    pool_pre_ping=True,           # validate the connection before each use
-    pool_recycle=3600,            # recycle connections every hour
-    connect_args={"connect_timeout": 60}  # seconds to wait for the DB to respond
+    pool_pre_ping=True,  # validate the connection before each use
+    pool_recycle=3600,  # recycle connections every hour
+    connect_args={"connect_timeout": 60},  # seconds to wait for the DB to respond
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
+
 
 def get_db():
     db = SessionLocal()

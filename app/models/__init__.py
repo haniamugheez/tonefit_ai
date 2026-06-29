@@ -27,6 +27,7 @@ class User(Base):
     ``SkinToneAnalysis`` records and is referenced by carts, orders, addresses,
     favorite brands, reviews, notifications and try-on history.
     """
+
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -52,6 +53,7 @@ class SkinToneAnalysis(Base):
 
     Many analyses belong to one ``User`` (``owner``).
     """
+
     __tablename__ = "skin_tone_analysis"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -70,6 +72,7 @@ class Product(Base):
     Referenced by ``Cart``, ``OrderItems``, ``ProductReview`` and
     ``TryOnHistory``.
     """
+
     __tablename__ = "products"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -85,14 +88,13 @@ class Product(Base):
     color_hex = Column(String(10), nullable=True)
 
 
-
-
 class Cart(Base):
     """A user's pending cart line for a specific product and size.
 
     Each row links one ``User`` to one ``Product``; both are removed on cascade
     when the parent record is deleted.
     """
+
     __tablename__ = "cart"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -112,6 +114,7 @@ class Order(Base):
     One order has many ``OrderItems`` (cascade delete-orphan). Captures delivery
     and payment details plus the aggregated order total.
     """
+
     __tablename__ = "orders"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -124,7 +127,9 @@ class Order(Base):
     total_amount = Column(Float, default=0.0)
 
     user = relationship("User")
-    items = relationship("OrderItems", back_populates="order", cascade="all, delete-orphan")
+    items = relationship(
+        "OrderItems", back_populates="order", cascade="all, delete-orphan"
+    )
 
 
 class OrderItems(Base):
@@ -134,6 +139,7 @@ class OrderItems(Base):
     attributes are snapshotted at purchase time so historical orders remain
     accurate even if the catalog later changes.
     """
+
     __tablename__ = "order_items"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -154,6 +160,7 @@ class OrderItems(Base):
     order = relationship("Order", back_populates="items")
     product = relationship("Product")
 
+
 from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Boolean, Float
 from sqlalchemy.orm import relationship
 from datetime import datetime
@@ -161,6 +168,7 @@ from datetime import datetime
 
 class Brand(Base):
     """A fashion brand in the catalog, identified by a unique name."""
+
     __tablename__ = "brands"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -174,6 +182,7 @@ class FavoriteBrand(Base):
 
     Associates one user with one brand; cascades on deletion of either side.
     """
+
     __tablename__ = "favorite_brands"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -188,6 +197,7 @@ class UserAddress(Base):
 
     A user may have many addresses; ``is_default`` flags the preferred one.
     """
+
     __tablename__ = "user_addresses"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -207,6 +217,7 @@ class ProductReview(Base):
 
     Many reviews belong to one ``User`` and one ``Product``.
     """
+
     __tablename__ = "product_reviews"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -225,6 +236,7 @@ class Notification(Base):
 
     Many notifications belong to one user; ``is_read`` tracks read state.
     """
+
     __tablename__ = "notifications"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -241,6 +253,7 @@ class TryOnHistory(Base):
 
     Links one ``User`` to one ``Product`` and stores the generated image.
     """
+
     __tablename__ = "tryon_history"
 
     id = Column(Integer, primary_key=True, index=True)

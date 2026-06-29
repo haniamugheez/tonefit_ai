@@ -36,9 +36,9 @@ SAMPLES_PER_CLASS = 800
 # These overlap slightly on purpose so the classifier learns real boundaries
 # instead of hard thresholds.
 _BGR_RANGES = {
-    "Fair":   (np.array([180, 200, 230]), np.array([220, 235, 255])),
+    "Fair": (np.array([180, 200, 230]), np.array([220, 235, 255])),
     "Medium": (np.array([120, 150, 190]), np.array([160, 188, 222])),
-    "Deep":   (np.array([55,  75,  110]), np.array([100, 120, 155])),
+    "Deep": (np.array([55, 75, 110]), np.array([100, 120, 155])),
 }
 
 

@@ -38,12 +38,12 @@ def create_user(db: Session, user_data: dict):
     New accounts start inactive (`is_active=False`) until OTP verification and
     are not soft-deleted (`is_deleted=False`). Returns the persisted `User`.
     """
-    hashed_pwd = hash_password(user_data['password'])
+    hashed_pwd = hash_password(user_data["password"])
     db_user = User(
-        first_name=user_data['first_name'],
-        last_name=user_data['last_name'],
-        phone_number=user_data['phone_number'],
-        email=user_data['email'],
+        first_name=user_data["first_name"],
+        last_name=user_data["last_name"],
+        phone_number=user_data["phone_number"],
+        email=user_data["email"],
         password=hashed_pwd,
         is_active=False,
         is_deleted=False,
@@ -63,10 +63,7 @@ def authenticate_user(db: Session, email: str, password: str):
     # `is_deleted != True` (rather than `== False`) also matches rows where the
     # flag is NULL, so legacy accounts without an explicit value are treated as
     # live.
-    user = db.query(User).filter(
-        User.email == email,
-        User.is_deleted != True
-    ).first()
+    user = db.query(User).filter(User.email == email, User.is_deleted != True).first()
     if not user:
         return None
     if not verify_password(password, user.password):
@@ -127,10 +124,7 @@ def soft_delete_user(db: Session, user_id: int, password: str):
     """
     # `is_deleted != True` also matches NULL flags, so legacy accounts remain
     # eligible for deletion.
-    user = db.query(User).filter(
-        User.id == user_id,
-        User.is_deleted != True
-    ).first()
+    user = db.query(User).filter(User.id == user_id, User.is_deleted != True).first()
     if not user:
         return False
     if not verify_password(password, user.password):
@@ -195,10 +189,7 @@ def reset_user_password(db: Session, email: str, new_password: str, otp_code: st
     the OTP has expired, or the code does not match.
     """
     # `is_deleted != True` also matches NULL flags, keeping legacy accounts live.
-    user = db.query(User).filter(
-        User.email == email,
-        User.is_deleted != True
-    ).first()
+    user = db.query(User).filter(User.email == email, User.is_deleted != True).first()
     if not user:
         return False
     if user.otp_expires_at and datetime.utcnow() > user.otp_expires_at:

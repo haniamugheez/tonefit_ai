@@ -15,6 +15,7 @@ inline.
 """
 
 from dotenv import load_dotenv
+
 load_dotenv()
 import os
 import shutil
@@ -45,7 +46,6 @@ from app.api.brands import router as brand_router
 from app.api.tryon import router as tryon_router
 from app.api import payment
 
-
 # Configure application logging before anything else runs.
 setup_logging()
 
@@ -58,7 +58,7 @@ app = FastAPI(
     description="AI Fashion Recommendation & Profile Management",
     version="1.0.0",
     docs_url="/docs",
-    redoc_url=None
+    redoc_url=None,
 )
 
 # Origins come from centralized settings (comma-separated ALLOWED_ORIGINS) so
@@ -101,18 +101,24 @@ def register(user: schemas.UserRegister, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Email already registered")
 
     if len(user.password) < 8:
-        raise HTTPException(status_code=400, detail="Password should be at least 8 characters long")
+        raise HTTPException(
+            status_code=400, detail="Password should be at least 8 characters long"
+        )
 
     if len(user.password) > 100:
-        raise HTTPException(status_code=400, detail="Password is too long. Please choose a shorter password.")
+        raise HTTPException(
+            status_code=400,
+            detail="Password is too long. Please choose a shorter password.",
+        )
 
-    user_data = user.model_dump() if hasattr(user, 'model_dump') else user.dict()
+    user_data = user.model_dump() if hasattr(user, "model_dump") else user.dict()
     user_data.pop("confirm_password")
     new_user = crud.create_user(db, user_data)
 
     crud.send_otp_to_user(db, new_user.phone_number)
 
     return new_user
+
 
 @app.post("/verify-otp", tags=["Authentication"])
 def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
@@ -121,15 +127,23 @@ def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
     Public endpoint. In DEBUG mode a master bypass code is accepted to ease
     testing; otherwise the submitted code must match the stored OTP.
     """
-    user = db.query(models.User).filter(models.User.phone_number == payload.phone_number).first()
+    user = (
+        db.query(models.User)
+        .filter(models.User.phone_number == payload.phone_number)
+        .first()
+    )
     if not user:
-        raise HTTPException(status_code=400, detail="User not found with this phone number")
+        raise HTTPException(
+            status_code=400, detail="User not found with this phone number"
+        )
 
     if settings.DEBUG and payload.otp_code == "123456":
         user.is_active = True
         db.commit()
         db.refresh(user)
-        return {"message": "OTP Verified Successfully via Master Bypass. You can now login."}
+        return {
+            "message": "OTP Verified Successfully via Master Bypass. You can now login."
+        }
 
     if payload.otp_code == user.otp_code:
         user.is_active = True
@@ -138,6 +152,7 @@ def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
         return {"message": "OTP Verified Successfully. You can now login."}
     else:
         raise HTTPException(status_code=400, detail="Invalid OTP code")
+
 
 @app.post("/login", response_model=schemas.Token, tags=["Authentication"])
 def login_user(user: schemas.UserLogin, db: Session = Depends(get_db)):
@@ -151,13 +166,23 @@ def login_user(user: schemas.UserLogin, db: Session = Depends(get_db)):
     token = create_access_token({"sub": db_user.email})
     return {"access_token": token, "token_type": "bearer"}
 
-@app.post("/auth/swagger-login", response_model=schemas.Token, include_in_schema=True, tags=["Authentication"])
-def swagger_login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+
+@app.post(
+    "/auth/swagger-login",
+    response_model=schemas.Token,
+    include_in_schema=True,
+    tags=["Authentication"],
+)
+def swagger_login(
+    form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)
+):
     """Authenticate using the OAuth2 form payload and return a JWT bearer token.
 
     Public endpoint; exists so Swagger UI's built-in "Authorize" form can log in.
     """
-    db_user = authenticate_user(db, email=form_data.username, password=form_data.password)
+    db_user = authenticate_user(
+        db, email=form_data.username, password=form_data.password
+    )
     if not db_user:
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
@@ -170,11 +195,12 @@ def read_profile(current_user: models.User = Depends(get_current_user)):
     """Return the authenticated user's profile. Requires a valid JWT."""
     return current_user
 
+
 @app.post("/profile/upload-image", tags=["Profile Management"])
 async def upload_profile_image(
     file: UploadFile = File(...),
     current_user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """Store an uploaded profile image and link it to the current user.
 
@@ -195,6 +221,7 @@ async def upload_profile_image(
 
 from datetime import datetime, timedelta
 
+
 @app.post("/forgot-password", tags=["Authentication"])
 def forgot_password(payload: schemas.ForgotPassword, db: Session = Depends(get_db)):
     """Issue a password-reset OTP for the given email and set its expiry.
@@ -213,6 +240,7 @@ def forgot_password(payload: schemas.ForgotPassword, db: Session = Depends(get_d
 
     return {"message": "OTP sent to your email (Use '123456' for testing)"}
 
+
 @app.post("/reset-password", tags=["Authentication"])
 def reset_password(payload: schemas.ResetPassword, db: Session = Depends(get_db)):
     """Reset a user's password after validating the OTP and matching passwords.
@@ -222,7 +250,9 @@ def reset_password(payload: schemas.ResetPassword, db: Session = Depends(get_db)
     if payload.new_password != payload.confirm_password:
         raise HTTPException(status_code=400, detail="Passwords do not match")
 
-    success = crud.reset_user_password(db, payload.email, payload.new_password, payload.otp_code)
+    success = crud.reset_user_password(
+        db, payload.email, payload.new_password, payload.otp_code
+    )
     if not success:
         raise HTTPException(status_code=400, detail="Invalid OTP or Email")
     return {"message": "Password reset successfully"}
@@ -232,7 +262,7 @@ def reset_password(payload: schemas.ResetPassword, db: Session = Depends(get_db)
 def delete_profile(
     payload: schemas.DeleteAccount,
     current_user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """Soft-delete the authenticated user's account after password verification.
 
@@ -245,6 +275,7 @@ def delete_profile(
         raise HTTPException(status_code=400, detail="Invalid password")
 
     return {"message": "Account successfully deleted"}
+
 
 @app.post("/resend-otp", response_model=schemas.OTPStatus, tags=["Authentication"])
 def resend_otp(payload: schemas.ResendOTP, db: Session = Depends(get_db)):
@@ -259,7 +290,7 @@ def resend_otp(payload: schemas.ResendOTP, db: Session = Depends(get_db)):
         return {
             "can_resend": False,
             "seconds_until_resend": seconds_left,
-            "message": f"Please wait {seconds_left} seconds before requesting a new OTP"
+            "message": f"Please wait {seconds_left} seconds before requesting a new OTP",
         }
 
     user = crud.send_otp_to_user(db, payload.phone_number)
@@ -270,14 +301,15 @@ def resend_otp(payload: schemas.ResendOTP, db: Session = Depends(get_db)):
     return {
         "can_resend": True,
         "seconds_until_resend": 0,
-        "message": "OTP sent successfully (Use '1234' for testing)"
+        "message": "OTP sent successfully (Use '1234' for testing)",
     }
+
 
 @app.post("/change-password", tags=["Profile Management"])
 def change_password(
     payload: schemas.PasswordReset,
     current_user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """Update the password for the currently authenticated user.
 
@@ -291,11 +323,12 @@ def change_password(
 
     return {"message": "Password changed successfully"}
 
+
 @app.get("/recommendations", tags=["Core Features"])
 async def get_dresses(
     category: str,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     """Recommend products for a category based on the user's latest skin tone.
 
@@ -309,24 +342,26 @@ async def get_dresses(
     if category not in VALID_CATEGORIES:
         raise HTTPException(
             status_code=400,
-            detail=f"Invalid category. Valid options: {VALID_CATEGORIES}"
+            detail=f"Invalid category. Valid options: {VALID_CATEGORIES}",
         )
 
-    latest_analysis = db.query(models.SkinToneAnalysis).filter(
-        models.SkinToneAnalysis.user_id == current_user.id
-    ).order_by(models.SkinToneAnalysis.created_at.desc()).first()
+    latest_analysis = (
+        db.query(models.SkinToneAnalysis)
+        .filter(models.SkinToneAnalysis.user_id == current_user.id)
+        .order_by(models.SkinToneAnalysis.created_at.desc())
+        .first()
+    )
 
     if not latest_analysis:
         raise HTTPException(
-            status_code=400,
-            detail="Please do skin tone analysis first (Camera screen)"
+            status_code=400, detail="Please do skin tone analysis first (Camera screen)"
         )
 
     tone = latest_analysis.detected_tone
 
-    products = db.query(models.Product).filter(
-        models.Product.main_category == category
-    ).all()
+    products = (
+        db.query(models.Product).filter(models.Product.main_category == category).all()
+    )
 
     # Rank tone-flattering colours first so recommendations reflect skin tone.
     products = rank_products(products, tone)
@@ -335,12 +370,12 @@ async def get_dresses(
     # accessible to the client only for a limited time.
     products_list = [
         {
-            "id":            p.id,
-            "name":          p.name,
-            "price":         p.price,
-            "brand_name":    p.brand_name,
+            "id": p.id,
+            "name": p.name,
+            "price": p.price,
+            "brand_name": p.brand_name,
             "main_category": p.main_category,
-            "image_url":     generate_presigned_url(p.image_url),
+            "image_url": generate_presigned_url(p.image_url),
         }
         for p in products
     ]
@@ -349,8 +384,9 @@ async def get_dresses(
         "user": f"{current_user.first_name} {current_user.last_name}",
         "detected_tone": tone,
         "selected_category": category,
-        "recommendations": products_list
+        "recommendations": products_list,
     }
+
 
 @app.get("/", tags=["General"])
 def home():

@@ -59,7 +59,7 @@ def detect_skin_tone_logic(image_path):
 async def analyze_skin(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     """Analyze an uploaded photo and persist the detected skin tone.
 
@@ -86,7 +86,7 @@ async def analyze_skin(
         user_id=current_user.id,
         detected_tone=tone,
         hex_code=hex_code,
-        skin_image_path=file_path
+        skin_image_path=file_path,
     )
     db.add(new_analysis)
     db.commit()
@@ -98,14 +98,12 @@ async def analyze_skin(
         "detected_tone": tone,
         "hex": hex_code,
         "message": "Skin tone analyze ho gaya! Ab category select karo.",
-        "next_step": "GET /skintone/categories"
+        "next_step": "GET /skintone/categories",
     }
 
 
 @router.get("/categories")
-async def get_categories(
-    current_user: models.User = Depends(get_current_user)
-):
+async def get_categories(current_user: models.User = Depends(get_current_user)):
     """Return the fixed list of selectable outfit categories.
 
     Requires an authenticated user. Used by the frontend to render the
@@ -113,12 +111,7 @@ async def get_categories(
     """
     return {
         "status": "success",
-        "categories": [
-            "Party Wear",
-            "Summer Wear",
-            "Winter wear",
-            "Shaddi wear"
-        ]
+        "categories": ["Party Wear", "Summer Wear", "Winter wear", "Shaddi wear"],
     }
 
 
@@ -148,7 +141,7 @@ def detect_skin_tone_logic(image_path):
 async def analyze_skin(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     """Analyze an uploaded photo and persist the detected skin tone.
 
@@ -175,7 +168,7 @@ async def analyze_skin(
         user_id=current_user.id,
         detected_tone=tone,
         hex_code=hex_code,
-        skin_image_path=file_path
+        skin_image_path=file_path,
     )
     db.add(new_analysis)
     db.commit()
@@ -187,14 +180,12 @@ async def analyze_skin(
         "detected_tone": tone,
         "hex": hex_code,
         "message": "Skin tone analyze ho gaya! Ab category select karo.",
-        "next_step": "GET /skintone/categories"
+        "next_step": "GET /skintone/categories",
     }
 
 
 @router.get("/categories")
-async def get_categories(
-    current_user: models.User = Depends(get_current_user)
-):
+async def get_categories(current_user: models.User = Depends(get_current_user)):
     """Return the fixed list of selectable outfit categories.
 
     Requires an authenticated user. Used by the frontend to render the
@@ -202,23 +193,19 @@ async def get_categories(
     """
     return {
         "status": "success",
-        "categories": [
-            "Party Wear",
-            "Summer Wear",
-            "Winter wear",
-            "Shaddi wear"
-        ]
+        "categories": ["Party Wear", "Summer Wear", "Winter wear", "Shaddi wear"],
     }
 
 
 # Categories accepted by the recommendations endpoint; must mirror /categories.
 VALID_CATEGORIES = ["Party Wear", "Summer Wear", "Winter wear", "Shaddi wear"]
 
+
 @router.get("/recommendations")
 async def get_clothing_recommendations(
     category: str,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     """Return color guidance and catalog products for the user's skin tone.
 
@@ -231,18 +218,21 @@ async def get_clothing_recommendations(
     if category not in VALID_CATEGORIES:
         raise HTTPException(
             status_code=400,
-            detail=f"Invalid category. Valid options: {VALID_CATEGORIES}"
+            detail=f"Invalid category. Valid options: {VALID_CATEGORIES}",
         )
 
     # Use the user's most recent analysis as the source of truth for skin tone.
-    latest_analysis = db.query(models.SkinToneAnalysis).filter(
-        models.SkinToneAnalysis.user_id == current_user.id
-    ).order_by(models.SkinToneAnalysis.created_at.desc()).first()
+    latest_analysis = (
+        db.query(models.SkinToneAnalysis)
+        .filter(models.SkinToneAnalysis.user_id == current_user.id)
+        .order_by(models.SkinToneAnalysis.created_at.desc())
+        .first()
+    )
 
     if not latest_analysis:
         raise HTTPException(
             status_code=404,
-            detail="Pehle /skintone/analyze se skin tone analyze karein."
+            detail="Pehle /skintone/analyze se skin tone analyze karein.",
         )
 
     tone = latest_analysis.detected_tone
@@ -250,29 +240,40 @@ async def get_clothing_recommendations(
     color_guidance = {
         "Fair": {
             "hex_palette": ["#50C878", "#002366", "#E0115F", "#FFD1DC", "#3EB489"],
-            "names": ["Emerald Green", "Royal Blue", "Ruby Red", "Pastel Pink", "Mint Green"],
-            "advice": "Cool aur deep jewel tones aap par bohat suit karti hain."
+            "names": [
+                "Emerald Green",
+                "Royal Blue",
+                "Ruby Red",
+                "Pastel Pink",
+                "Mint Green",
+            ],
+            "advice": "Cool aur deep jewel tones aap par bohat suit karti hain.",
         },
         "Medium": {
             "hex_palette": ["#FFDB58", "#008080", "#800000", "#BAB86C", "#F5F5DC"],
             "names": ["Mustard", "Teal", "Maroon", "Olive Green", "Beige"],
-            "advice": "Earthy aur warm tones aapki skin ko natural glow deti hain."
+            "advice": "Earthy aur warm tones aapki skin ko natural glow deti hain.",
         },
         "Deep": {
             "hex_palette": ["#FF8C00", "#FFFFFF", "#FF00FF", "#7851A9", "#FFF44F"],
-            "names": ["Bright Orange", "White", "Magenta", "Royal Purple", "Lemon Yellow"],
-            "advice": "Vibrant aur high-contrast colors aap par bohat attractive lagte hain."
-        }
+            "names": [
+                "Bright Orange",
+                "White",
+                "Magenta",
+                "Royal Purple",
+                "Lemon Yellow",
+            ],
+            "advice": "Vibrant aur high-contrast colors aap par bohat attractive lagte hain.",
+        },
     }
 
     selected_guidance = color_guidance.get(
-        tone,
-        {"hex_palette": [], "names": [], "advice": ""}
+        tone, {"hex_palette": [], "names": [], "advice": ""}
     )
 
-    products = db.query(models.Product).filter(
-        models.Product.main_category == category
-    ).all()
+    products = (
+        db.query(models.Product).filter(models.Product.main_category == category).all()
+    )
 
     # Order tone-flattering colours first based on the detected skin tone, so
     # the recommendations are actually driven by skin tone (not just category).
@@ -281,12 +282,12 @@ async def get_clothing_recommendations(
     # Resolve each product image to a short-lived S3 presigned URL.
     products_list = [
         {
-            "id":           p.id,
-            "name":         p.name,
-            "price":        p.price,
-            "brand_name":   p.brand_name,
+            "id": p.id,
+            "name": p.name,
+            "price": p.price,
+            "brand_name": p.brand_name,
             "main_category": p.main_category,
-            "image_url":    generate_presigned_url(p.image_url),
+            "image_url": generate_presigned_url(p.image_url),
         }
         for p in products
     ]
@@ -294,16 +295,16 @@ async def get_clothing_recommendations(
     return {
         "status": "success",
         "user_profile": {
-            "name":          current_user.first_name,
+            "name": current_user.first_name,
             "detected_tone": tone,
-            "detected_hex":  latest_analysis.hex_code
+            "detected_hex": latest_analysis.hex_code,
         },
         "style_guide": {
             "suggested_colors": selected_guidance["names"],
-            "hex_codes":        selected_guidance["hex_palette"],
-            "expert_advice":    selected_guidance["advice"]
+            "hex_codes": selected_guidance["hex_palette"],
+            "expert_advice": selected_guidance["advice"],
         },
-        "selected_category":  category,
-        "total_products":     len(products_list),
-        "recommended_outfits": products_list
+        "selected_category": category,
+        "total_products": len(products_list),
+        "recommended_outfits": products_list,
     }

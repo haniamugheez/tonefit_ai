@@ -24,8 +24,7 @@ router = APIRouter(prefix="/brands", tags=["brands"])
 
 @router.get("/", response_model=List[schemas.BrandResponse])
 async def get_all_brands(
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)
 ):
     """List up to four brands derived from the products table (authenticated).
 
@@ -47,9 +46,11 @@ async def get_all_brands(
 
     brand_rows = db.execute(sql_query).fetchall()
 
-    fav_brand_ids = db.query(models.FavoriteBrand.brand_id).filter(
-        models.FavoriteBrand.user_id == current_user.id
-    ).all()
+    fav_brand_ids = (
+        db.query(models.FavoriteBrand.brand_id)
+        .filter(models.FavoriteBrand.user_id == current_user.id)
+        .all()
+    )
     fav_brand_ids = [f[0] for f in fav_brand_ids]
 
     result = []
@@ -68,7 +69,7 @@ async def get_all_brands(
             name=b_name,
             description=f"Trending collection from {b_name}",
             image_url=secure_image_url,
-            is_favorite=assigned_id in fav_brand_ids
+            is_favorite=assigned_id in fav_brand_ids,
         )
         result.append(brand_data)
 
@@ -77,8 +78,7 @@ async def get_all_brands(
 
 @router.get("/favorites", response_model=List[schemas.BrandResponse])
 async def get_favorite_brands(
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)
 ):
     """List the authenticated user's favorited brands.
 
@@ -88,28 +88,40 @@ async def get_favorite_brands(
     (possibly empty) list rather than failing the request.
     """
     try:
-        fav_entries = db.query(models.FavoriteBrand).filter(
-            models.FavoriteBrand.user_id == current_user.id
-        ).all()
+        fav_entries = (
+            db.query(models.FavoriteBrand)
+            .filter(models.FavoriteBrand.user_id == current_user.id)
+            .all()
+        )
 
         result = []
 
         for entry in fav_entries:
             if entry.brand:
                 try:
-                    b_name = getattr(entry.brand, 'name', getattr(entry.brand, 'brand_name', 'Unknown'))
+                    b_name = getattr(
+                        entry.brand,
+                        "name",
+                        getattr(entry.brand, "brand_name", "Unknown"),
+                    )
 
-                    img_query = text("SELECT image_url FROM products WHERE brand_name = :b_name AND image_url IS NOT NULL LIMIT 1")
+                    img_query = text(
+                        "SELECT image_url FROM products WHERE brand_name = :b_name AND image_url IS NOT NULL LIMIT 1"
+                    )
                     raw_url = db.execute(img_query, {"b_name": b_name}).scalar()
 
-                    image_to_use = generate_presigned_url(raw_url) if raw_url else "https://via.placeholder.com/150"
+                    image_to_use = (
+                        generate_presigned_url(raw_url)
+                        if raw_url
+                        else "https://via.placeholder.com/150"
+                    )
 
                     brand_data = schemas.BrandResponse(
                         id=entry.brand.id,
                         name=b_name,
                         description=f"Your premium favorited brand {b_name}",
                         image_url=image_to_use,
-                        is_favorite=True
+                        is_favorite=True,
                     )
                     result.append(brand_data)
 
@@ -128,7 +140,7 @@ async def get_favorite_brands(
 async def get_products_by_brand(
     brand_name: str,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     """List all products for a given brand (authenticated).
 
@@ -144,25 +156,35 @@ async def get_products_by_brand(
     result = []
     for row in products:
         product_dict = dict(row._mapping)
-        product_dict['image_url'] = generate_presigned_url(product_dict.get('image_url', ''))
+        product_dict["image_url"] = generate_presigned_url(
+            product_dict.get("image_url", "")
+        )
         result.append(product_dict)
 
     return result
 
 
 @router.post("/{brand_name}/toggle-favorite")
-async def toggle_favorite(brand_name: str, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+async def toggle_favorite(
+    brand_name: str,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
     """Toggle a brand's favorite state for the authenticated user.
 
     Validates that the brand exists in the products dataset (404 otherwise),
     lazily materializes a Brand row keyed by the hash-derived id, then adds or
     removes the corresponding FavoriteBrand entry and reports the new state.
     """
-    check_product_sql = text("SELECT brand_name FROM products WHERE brand_name = :b_name LIMIT 1")
+    check_product_sql = text(
+        "SELECT brand_name FROM products WHERE brand_name = :b_name LIMIT 1"
+    )
     product_exists = db.execute(check_product_sql, {"b_name": brand_name}).fetchone()
 
     if not product_exists:
-        raise HTTPException(status_code=404, detail="Brand not found in products dataset")
+        raise HTTPException(
+            status_code=404, detail="Brand not found in products dataset"
+        )
 
     # Brand id is derived from a hash of the brand name (known limitation),
     # matching the id assignment used by get_all_brands.
@@ -170,7 +192,7 @@ async def toggle_favorite(brand_name: str, db: Session = Depends(get_db), curren
 
     brand_in_db = db.query(models.Brand).filter(models.Brand.id == assigned_id).first()
     if not brand_in_db:
-        if hasattr(models.Brand, 'brand_name'):
+        if hasattr(models.Brand, "brand_name"):
             new_brand_entry = models.Brand(id=assigned_id, brand_name=brand_name)
         else:
             new_brand_entry = models.Brand(id=assigned_id, name=brand_name)
@@ -178,10 +200,14 @@ async def toggle_favorite(brand_name: str, db: Session = Depends(get_db), curren
         db.add(new_brand_entry)
         db.commit()
 
-    existing_fav = db.query(models.FavoriteBrand).filter(
-        models.FavoriteBrand.user_id == current_user.id,
-        models.FavoriteBrand.brand_id == assigned_id
-    ).first()
+    existing_fav = (
+        db.query(models.FavoriteBrand)
+        .filter(
+            models.FavoriteBrand.user_id == current_user.id,
+            models.FavoriteBrand.brand_id == assigned_id,
+        )
+        .first()
+    )
 
     if existing_fav:
         db.delete(existing_fav)

@@ -17,9 +17,9 @@ API tones map to the prototype's flattering colour families as follows
 # Flattering colour families per API tone. Names match the detected
 # `primary_color` values produced by the prototype's colour detector.
 RECOMMENDED_FAMILIES = {
-    "Fair":   ["Navy", "Blue", "Green", "Teal", "Maroon", "Pink", "Purple"],
+    "Fair": ["Navy", "Blue", "Green", "Teal", "Maroon", "Pink", "Purple"],
     "Medium": ["Orange", "Yellow", "Olive", "Teal", "Beige", "Brown", "Red", "Maroon"],
-    "Deep":   ["White", "Yellow", "Blue", "Green", "Teal", "Pink", "Orange", "Red"],
+    "Deep": ["White", "Yellow", "Blue", "Green", "Teal", "Pink", "Orange", "Red"],
 }
 
 
@@ -41,7 +41,11 @@ def rank_products(products, tone: str):
     priority = {fam: i for i, fam in enumerate(families)}
 
     def color_of(p):
-        return p.get("primary_color") if isinstance(p, dict) else getattr(p, "primary_color", None)
+        return (
+            p.get("primary_color")
+            if isinstance(p, dict)
+            else getattr(p, "primary_color", None)
+        )
 
     def sort_key(item):
         idx_p = item[0]
@@ -62,6 +66,10 @@ def filter_products_by_color(products, tone: str):
     families = set(recommended_colors(tone))
 
     def color_of(p):
-        return p.get("primary_color") if isinstance(p, dict) else getattr(p, "primary_color", None)
+        return (
+            p.get("primary_color")
+            if isinstance(p, dict)
+            else getattr(p, "primary_color", None)
+        )
 
     return [p for p in products if color_of(p) in families]
