@@ -184,7 +184,7 @@ from datetime import datetime
 import numpy as np
 import cv2
 from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 import requests
@@ -195,7 +195,7 @@ from urllib.parse import quote
 import mediapipe as mp  # type: ignore
 from mediapipe.tasks import python as mp_python  # type: ignore
 from mediapipe.tasks.python import vision as mp_vision  # type: ignore
-from Product_Management.brand import generate_presigned_url
+from Product_Management.brand import generate_presigned_url, s3_client, BUCKET_NAME
 
 
 POSE_PATH = "models/pose_landmarker_heavy.task"
@@ -228,12 +228,77 @@ def read_image_from_url(url: str):
         print(f"ERROR reading image: {e}")
         return None
 
+def _white_bg_alpha(bgr: np.ndarray) -> np.ndarray:
+    """Fallback cutout: treat a bright/near-white studio background as transparent."""
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    _, background = cv2.threshold(gray, 235, 255, cv2.THRESH_BINARY)
+    alpha = cv2.bitwise_not(background)
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    alpha = cv2.morphologyEx(alpha, cv2.MORPH_CLOSE, kernel)
+    return alpha
+
+
 def garment_cutout(dress_img: np.ndarray) -> np.ndarray:
-    if dress_img.shape[2] == 3:
-        dress_img = cv2.cvtColor(dress_img, cv2.COLOR_BGR2BGRA)
-    return dress_img
+    """Remove the garment's background so only the dress is overlaid.
+
+    Uses GrabCut seeded with an inset rectangle (the garment is assumed roughly
+    centered in a product shot). Falls back to near-white background removal if
+    GrabCut yields an empty/degenerate mask.
+    """
+    if dress_img.shape[2] == 4:
+        bgr = cv2.cvtColor(dress_img, cv2.COLOR_BGRA2BGR)
+    else:
+        bgr = dress_img
+
+    h, w = bgr.shape[:2]
+    try:
+        mask = np.zeros((h, w), np.uint8)
+        bgd_model = np.zeros((1, 65), np.float64)
+        fgd_model = np.zeros((1, 65), np.float64)
+        mx, my = max(1, int(w * 0.08)), max(1, int(h * 0.08))
+        rect = (mx, my, w - 2 * mx, h - 2 * my)
+        cv2.grabCut(bgr, mask, rect, bgd_model, fgd_model, 5, cv2.GC_INIT_WITH_RECT)
+
+        alpha = np.where(
+            (mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0
+        ).astype(np.uint8)
+
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+        alpha = cv2.morphologyEx(alpha, cv2.MORPH_OPEN, kernel)
+        alpha = cv2.morphologyEx(alpha, cv2.MORPH_CLOSE, kernel)
+        alpha = cv2.GaussianBlur(alpha, (5, 5), 0)
+
+        # Reject obviously failed cutouts (almost nothing kept).
+        if int(alpha.sum()) < int(255 * h * w * 0.02):
+            raise ValueError("GrabCut produced an empty mask")
+    except Exception:
+        alpha = _white_bg_alpha(bgr)
+
+    rgba = cv2.cvtColor(bgr, cv2.COLOR_BGR2BGRA)
+    rgba[:, :, 3] = alpha
+    return rgba
 
 def bake_shading(rgba: np.ndarray) -> np.ndarray:
+    """Add subtle depth: a vertical light gradient plus edge ambient occlusion."""
+    h, w = rgba.shape[:2]
+    alpha = rgba[:, :, 3]
+    if alpha.max() == 0:
+        return rgba
+
+    # Slightly brighter at the top, darker toward the hem.
+    grad = np.linspace(1.05, 0.85, h, dtype=np.float32).reshape(h, 1)
+
+    # Darken near the garment edges (ambient occlusion) using a distance transform.
+    dist = cv2.distanceTransform(alpha, cv2.DIST_L2, 5)
+    if dist.max() > 0:
+        dist = dist / dist.max()
+    ao = (0.6 + 0.4 * dist).astype(np.float32)
+
+    shade = grad * ao
+    for c in range(3):
+        rgba[:, :, c] = np.clip(
+            rgba[:, :, c].astype(np.float32) * shade, 0, 255
+        ).astype(np.uint8)
     return rgba
 
 class _PointSmoother:
@@ -259,18 +324,52 @@ def _sample_controls(ctrl: dict, n: int):
     return L, R
 
 def assemble_layer(rgba: np.ndarray, L, R, H: int, W: int) -> np.ndarray:
+    """Warp the garment onto the body using the shoulder/hip landmarks.
+
+    Maps the four garment corners to the (widened) shoulder and hip points via a
+    perspective transform so the dress follows body angle, instead of a flat
+    rectangular paste. Falls back to a bounding-box resize on any failure.
+    """
     layer = np.zeros((H, W, 4), dtype=np.uint8)
-    x_min = int(min(L[:, 0].min(), R[:, 0].min()))
-    x_max = int(max(L[:, 0].max(), R[:, 0].max()))
-    y_min = int(min(L[:, 1].min(), R[:, 1].min()))
-    y_max = int(max(L[:, 1].max(), R[:, 1].max()))
-    x_min = max(0, x_min)
-    x_max = min(W, x_max)
-    y_min = max(0, y_min)
-    y_max = min(H, y_max)
-    if x_max > x_min and y_max > y_min:
-        resized = cv2.resize(rgba, (x_max - x_min, y_max - y_min))
-        layer[y_min:y_max, x_min:x_max] = resized
+    h, w = rgba.shape[:2]
+
+    def widen(a, b, factor):
+        mid = (a + b) / 2.0
+        return mid + (a - mid) * factor, mid + (b - mid) * factor
+
+    try:
+        l_sh, r_sh = L[0], R[0]
+        l_hip, r_hip = L[-1], R[-1]
+
+        # Garment is wider than the skeleton points; hips a touch narrower.
+        tl, tr = widen(l_sh, r_sh, 1.35)
+        bl0, br0 = widen(l_hip, r_hip, 1.25)
+
+        # Extend below the hips for dress length, and lift the top for a collar.
+        drop_l, drop_r = (bl0 - tl), (br0 - tr)
+        bl = bl0 + drop_l * 0.45
+        br = br0 + drop_r * 0.45
+        tl = tl - drop_l * 0.08
+        tr = tr - drop_r * 0.08
+
+        src = np.float32([[0, 0], [w, 0], [0, h], [w, h]])
+        dst = np.float32([tl, tr, bl, br])
+        M = cv2.getPerspectiveTransform(src, dst)
+        layer = cv2.warpPerspective(
+            rgba, M, (W, H),
+            flags=cv2.INTER_LINEAR,
+            borderMode=cv2.BORDER_CONSTANT,
+            borderValue=(0, 0, 0, 0),
+        )
+    except Exception:
+        x_min = max(0, int(min(L[:, 0].min(), R[:, 0].min())))
+        x_max = min(W, int(max(L[:, 0].max(), R[:, 0].max())))
+        y_min = max(0, int(min(L[:, 1].min(), R[:, 1].min())))
+        y_max = min(H, int(max(L[:, 1].max(), R[:, 1].max())))
+        if x_max > x_min and y_max > y_min:
+            layer[y_min:y_max, x_min:x_max] = cv2.resize(
+                rgba, (x_max - x_min, y_max - y_min)
+            )
     return layer
 
 def match_lighting(layer: np.ndarray, frame: np.ndarray):
@@ -295,12 +394,46 @@ def apply_occlusion(layer: np.ndarray, person_mask, skin_m: np.ndarray):
     layer[:, :, 3] = cv2.subtract(layer[:, :, 3], occlusion)
 
 def draw_contact_shadow(frame: np.ndarray, layer: np.ndarray):
-    pass
+    """Darken the frame beneath the garment silhouette to ground it visually.
+
+    Must be called BEFORE composite_over so the garment is drawn on top of its
+    own shadow.
+    """
+    alpha = layer[:, :, 3]
+    if alpha.max() == 0:
+        return
+
+    shadow = cv2.GaussianBlur(alpha, (31, 31), 0).astype(np.float32) / 255.0
+    shift = max(2, int(frame.shape[0] * 0.01))
+    shadow = np.roll(shadow, shift, axis=0)  # offset downward
+    shadow = (shadow * 0.35)[:, :, None]      # shadow strength
+    frame[:] = (frame.astype(np.float32) * (1.0 - shadow)).astype(np.uint8)
 
 def composite_over(frame: np.ndarray, layer: np.ndarray):
     alpha = layer[:, :, 3:4].astype(float) / 255.0
     bgr = layer[:, :, :3].astype(float)
     frame[:] = (bgr * alpha + frame.astype(float) * (1 - alpha)).astype(np.uint8)
+
+
+def upload_tryon_to_s3(frame: np.ndarray, key: str) -> str:
+    """Encode a BGR frame to JPEG and upload it to S3. Returns the object key."""
+    ok, buffer = cv2.imencode(".jpg", frame)
+    if not ok:
+        raise ValueError("Failed to encode try-on image to JPEG")
+    s3_client.put_object(
+        Bucket=BUCKET_NAME,
+        Key=key,
+        Body=buffer.tobytes(),
+        ContentType="image/jpeg",
+    )
+    return key
+
+
+def download_tryon_from_s3(key: str) -> bytes:
+    """Fetch the raw bytes of a try-on image stored in S3."""
+    obj = s3_client.get_object(Bucket=BUCKET_NAME, Key=key)
+    return obj["Body"].read()
+
 
 router = APIRouter(prefix="/tryon", tags=["TryOn"])
 UPLOAD_DIR = "user_data/tryon_results"
@@ -441,15 +574,21 @@ async def save_tryon_image(
     draw_contact_shadow(frame, layer)
     composite_over(frame, layer)
 
-    # 8. Save karo
+    # 8. Save karo — S3 par upload karo (agar fail ho to local disk fallback)
     file_name = f"user{current_user.id}_{int(datetime.now().timestamp())}.jpg"
-    file_path = os.path.join(UPLOAD_DIR, file_name)
-    cv2.imwrite(file_path, frame)
+    s3_key = f"tryon_results/{file_name}"
+    try:
+        stored_ref = upload_tryon_to_s3(frame, s3_key)
+    except Exception as e:
+        print(f"WARN: S3 upload failed ({e}); saving locally.")
+        file_path = os.path.join(UPLOAD_DIR, file_name)
+        cv2.imwrite(file_path, frame)
+        stored_ref = file_path
 
     new_tryon = models.TryOnHistory(
         user_id=current_user.id,
         product_id=product_id,
-        tryon_image_url=file_path
+        tryon_image_url=stored_ref
     )
     db.add(new_tryon)
     db.commit()
@@ -484,10 +623,17 @@ async def get_tryon_result(
     if record.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied.")
 
-    if not os.path.exists(record.tryon_image_url):
+    # Older records store a local path; newer ones store an S3 object key.
+    stored_ref = record.tryon_image_url
+    if os.path.exists(stored_ref):
+        return FileResponse(stored_ref, media_type="image/jpeg")
+
+    try:
+        image_bytes = download_tryon_from_s3(stored_ref)
+    except Exception:
         raise HTTPException(status_code=404, detail="Image file not found.")
 
-    return FileResponse(record.tryon_image_url, media_type="image/jpeg")
+    return Response(content=image_bytes, media_type="image/jpeg")
 
 
 @router.get("/history")
