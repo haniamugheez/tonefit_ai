@@ -1,231 +1,19 @@
-# from passlib.context import CryptContext
-# from datetime import datetime, timedelta
-# from jose import jwt
-# import hashlib
+"""Authentication and security core for the ToneFit AI backend.
 
-# SECRET_KEY = "change_this_to_a_random_secret_in_prod"
-# ALGORITHM = "HS256"
-# ACCESS_TOKEN_EXPIRE_MINUTES = 30
+This module is the shared security layer of the modular monolith. It centralizes
+all primitives used to authenticate users and protect routes:
 
-# pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+- Password hashing and verification (bcrypt with a SHA-256 pre-hash).
+- Password validation rules enforced before hashing.
+- JWT access-token creation and decoding (HS256).
+- The ``get_current_user`` FastAPI dependency used to guard protected endpoints.
+- The ``authenticate_user`` credential-check helper.
+- A Swagger-compatible ``/login`` form endpoint that issues bearer tokens.
 
-# def _prehash(password: str) -> str:
-#     return hashlib.sha256(password.encode("utf-8")).hexdigest()
-
-# def hash_password(password: str) -> str:
-#     return pwd_context.hash(_prehash(password))
-
-# def verify_password(password: str, hashed: str) -> bool:
-#     return pwd_context.verify(_prehash(password), hashed)
-
-# def create_access_token(data: dict, expires_minutes: int = ACCESS_TOKEN_EXPIRE_MINUTES) -> str:
-#     to_encode = data.copy()
-#     expire = datetime.utcnow() + timedelta(minutes=expires_minutes)
-#     to_encode.update({"exp": expire})
-#     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-
-# from passlib.context import CryptContext
-# from datetime import datetime, timedelta
-# from jose import jwt, JWTError
-# import hashlib
-# from fastapi import Depends, HTTPException, status
-# from fastapi.security import OAuth2PasswordBearer
-# from sqlalchemy.orm import Session
-# import Authentication.database as database, Authentication.models as models # Ensure these exist
-
-# SECRET_KEY = "change_this_to_a_random_secret_in_prod"
-# ALGORITHM = "HS256"
-# ACCESS_TOKEN_EXPIRE_MINUTES = 30
-
-# pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-# oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
-
-# def _prehash(password: str) -> str:
-#     return hashlib.sha256(password.encode("utf-8")).hexdigest()
-
-# def validate_password(password: str) -> bool:
-#     """Password ko validate karo pehle hash karne se"""
-#     if not password:
-#         raise ValueError("Password cannot be emptys")
-    
-#     if len(password) < 8:
-#         raise ValueError("Password should be at least 8 characters long")
-    
-#     # SHA256 hexdigest 64 bytes hota hai jo bcrypt ke limit se safe hai
-#     # Lekin extra safety check karo
-#     if len(password) > 100:
-#         raise ValueError("Password is too long. Please choose a shorter password.")
-    
-#     return True
-
-# # Phir hash_password() ko yeh se replace karo:
-# def hash_password(password: str) -> str:
-#     validate_password(password)  # Yeh line ADD KARO
-#     return pwd_context.hash(_prehash(password))
-
-# def verify_password(password: str, hashed: str) -> bool:
-#     return pwd_context.verify(_prehash(password), hashed)
-
-# def create_access_token(data: dict, expires_minutes: int = ACCESS_TOKEN_EXPIRE_MINUTES) -> str:
-#     to_encode = data.copy()
-#     expire = datetime.utcnow() + timedelta(minutes=expires_minutes)
-#     to_encode.update({"exp": expire})
-#     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-
-# # Is function ko verify karein ke email crud se kaise aa raha hai
-# def get_current_user(db: Session = Depends(database.get_db), token: str = Depends(oauth2_scheme)):
-#     credentials_exception = HTTPException(
-#         status_code=status.HTTP_401_UNAUTHORIZED,
-#         detail="Could not validate credentials",
-#         headers={"WWW-Authenticate": "Bearer"},
-#     )
-#     try:
-#         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-#         email: str = payload.get("sub")
-#         if email is None:
-#             raise credentials_exception
-#     except JWTError:
-#         raise credentials_exception
-    
-#     # Direct model query (Circular import se bachne ke liye crud ki jagah yahan direct use karein)
-#     user = db.query(models.User).filter(models.User.email == email).first()
-#     if user is None:
-#         raise credentials_exception
-#     return user
-
-
-# # Phir authenticate_user() ko yeh se replace karo:
-# def authenticate_user(db: Session, email: str, password: str):
-#     user = db.query(models.User).filter(
-#         models.User.email == email, 
-#         models.User.is_deleted == False  # Yeh line ADD KARO
-#     ).first()
-#     if not user:
-#         return False
-#     if not verify_password(password, user.password):
-#         return False
-#     return user
-
-# import hashlib
-# from datetime import datetime, timedelta
-# from jose import jwt, JWTError
-# from passlib.context import CryptContext
-# from fastapi import Depends, HTTPException, status, APIRouter
-# from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-# from sqlalchemy.orm import Session
-# import Authentication.database as database
-# import Authentication.models as models
-
-
-# SECRET_KEY = "change_this_to_a_random_secret_in_prod"
-# ALGORITHM = "HS256"
-# ACCESS_TOKEN_EXPIRE_MINUTES = 30
-
-# pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-# # Yeh line Swagger UI mein login button / authorize popup chalane ke liye zaroori hai
-# # oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
-# oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
-
-# router = APIRouter(tags=["Authentication"])
-
-# def _prehash(password: str) -> str:
-#     return hashlib.sha256(password.encode("utf-8")).hexdigest()
-
-# def validate_password(password: str) -> bool:
-#     if not password:
-#         raise ValueError("Password cannot be empty")
-#     if len(password) < 8:
-#         raise ValueError("Password should be at least 8 characters long")
-#     if len(password) > 100:
-#         raise ValueError("Password is too long.")
-#     return True
-
-# def hash_password(password: str) -> str:
-#     validate_password(password)
-#     return pwd_context.hash(_prehash(password))
-
-# def verify_password(password: str, hashed: str) -> bool:
-#     return pwd_context.verify(_prehash(password), hashed)
-
-# def create_access_token(data: dict, expires_minutes: int = ACCESS_TOKEN_EXPIRE_MINUTES) -> str:
-#     to_encode = data.copy()
-#     expire = datetime.utcnow() + timedelta(minutes=expires_minutes)
-#     to_encode.update({"exp": expire})
-#     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-
-# def authenticate_user(db: Session, email: str, password: str):
-#     user = db.query(models.User).filter(
-#         models.User.email == email, 
-#         models.User.is_deleted == False
-#     ).first()
-#     if not user:
-#         return False
-#     if not verify_password(password, user.password):
-#         return False
-#     return user
-
-# # CURRENT USER DEPENDENCY (Isi se endpoints par lock icon aayega)
-# def get_current_user(db: Session = Depends(database.get_db), token: str = Depends(oauth2_scheme)):
-#     credentials_exception = HTTPException(
-#         status_code=status.HTTP_401_UNAUTHORIZED,
-#         detail="Could not validate credentials",
-#         headers={"WWW-Authenticate": "Bearer"},
-#     )
-#     try:
-#         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-#         email: str = payload.get("sub")
-#         if email is None:
-#             raise credentials_exception
-#     except JWTError:
-#         raise credentials_exception
-    
-#     user = db.query(models.User).filter(models.User.email == email).first()
-#     if user is None:
-#         raise credentials_exception
-#     return user
-
-# SWAGGER-COMPATIBLE LOGIN ENDPOINT
-# @router.post("/login")
-# def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
-#     # Swagger username field mein email bhejta hai
-#     user = authenticate_user(db, email=form_data.username, password=form_data.password)
-#     if not user:
-#         raise HTTPException(
-#             status_code=status.HTTP_401_UNAUTHORIZED, 
-#             detail="Incorrect email or password"
-#         )
-        
-#     access_token = create_access_token(data={"sub": user.email})
-#     return {"access_token": access_token, "token_type": "bearer"}
-
-# SWAGGER-COMPATIBLE LOGIN ENDPOINT (With OTP & Delete Validations)
-# @router.post("/login")
-# def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
-#     user = authenticate_user(db, email=form_data.username, password=form_data.password)
-    
-#     if not user:
-#         raise HTTPException(
-#             status_code=status.HTTP_401_UNAUTHORIZED, 
-#             detail="Incorrect email or password"
-#         )
-    
-#     # Check 1: Account Deleted to nahi hai?
-#     if hasattr(user, 'is_deleted') and user.is_deleted:
-#         raise HTTPException(
-#             status_code=status.HTTP_401_UNAUTHORIZED, 
-#             detail="This account has been deleted"
-#         )
-
-#     # Check 2: OTP Verify ki hui hai?
-#     if hasattr(user, 'is_active') and not user.is_active:
-#         raise HTTPException(
-#             status_code=status.HTTP_403_FORBIDDEN, 
-#             detail="Please verify your OTP first"
-#         )
-        
-#     access_token = create_access_token(data={"sub": user.email})
-#     return {"access_token": access_token, "token_type": "bearer"}
+The signing secret is loaded from the ``JWT_SECRET`` environment variable at
+import time; the application refuses to start if it is missing, ensuring tokens
+are never signed with a default or absent key.
+"""
 
 import os
 import hashlib
@@ -251,62 +39,88 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 90
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-# ✅ FIX 3: tokenUrl changed to "auth/login" so Swagger Authorize button works
-# The /auth/login endpoint below accepts form-data (which Swagger sends)
-# oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
+# tokenUrl points at the Swagger-login route so the Swagger "Authorize" button
+# obtains a bearer token via the form-data flow this module exposes.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/swagger-login")
-
-# auth.py mein ye change karein:
-#oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
 router = APIRouter(tags=["Authentication"])
 
-# def _prehash(password: str) -> str: --old code --
-#     return hashlib.sha256(password.encode("utf-8")).hexdigest()
-
-
-# def validate_password(password: str) -> bool:
-#     if not password:
-#         raise ValueError("Password cannot be empty")
-#     if len(password) < 8:
-#         raise ValueError("Password should be at least 8 characters long")
-#     if len(password) > 100:
-#         raise ValueError("Password is too long.")
-#     return True
 
 def _prehash(password: str) -> bytes:
-    # SHA256 hex = 64 chars, bcrypt ki 72 byte limit se safely under
+    """Pre-hash a password to a fixed-length value for bcrypt.
+
+    bcrypt silently truncates any input beyond 72 bytes, which can weaken
+    long passphrases. Hashing the password with SHA-256 first yields a
+    constant 64-character hex digest that stays safely under that limit while
+    preserving the full entropy of the original input.
+
+    Returns:
+        The SHA-256 hex digest encoded as UTF-8 bytes, ready for bcrypt.
+    """
     return hashlib.sha256(password.encode("utf-8")).hexdigest().encode("utf-8")
 
 def validate_password(password: str) -> bool:
+    """Enforce password policy before hashing.
+
+    Rejects empty passwords, passwords shorter than 8 characters, and
+    passwords longer than bcrypt's effective 72-byte limit.
+
+    Returns:
+        True if the password satisfies all rules.
+
+    Raises:
+        ValueError: If the password is empty, too short, or too long.
+    """
     if not password:
         raise ValueError("Password cannot be empty")
     if len(password) < 8:
         raise ValueError("Password should be at least 8 characters long")
-    # Bcrypt ki limit 72 hai, isliye 72 se zyada allow na karna hi behtar hai
     if len(password) > 72:
         raise ValueError("Password cannot be longer than 72 characters")
     return True
 
-# def hash_password(password: str) -> str:  --old code--
-#     validate_password(password)
-#     return pwd_context.hash(_prehash(password))
-
-
-# def verify_password(password: str, hashed: str) -> bool: --old code -- 
-#     return pwd_context.verify(_prehash(password), hashed)
- 
 def hash_password(password: str) -> str:
+    """Validate and hash a plaintext password for storage.
+
+    Applies the password policy, pre-hashes with SHA-256, then hashes with
+    bcrypt using a freshly generated salt.
+
+    Returns:
+        The bcrypt hash as a UTF-8 string suitable for persisting.
+
+    Raises:
+        ValueError: If the password fails validation.
+    """
     validate_password(password)
     hashed = bcrypt.hashpw(_prehash(password), bcrypt.gensalt())
     return hashed.decode("utf-8")
 
 def verify_password(password: str, hashed: str) -> bool:
+    """Verify a plaintext password against a stored bcrypt hash.
+
+    Applies the same SHA-256 pre-hash used at hashing time before delegating
+    to bcrypt's constant-time comparison.
+
+    Returns:
+        True if the password matches the stored hash, otherwise False.
+    """
     return bcrypt.checkpw(_prehash(password), hashed.encode("utf-8"))
 
 
 
 def create_access_token(data: dict, expires_minutes: int = ACCESS_TOKEN_EXPIRE_MINUTES) -> str:
+    """Create a signed JWT access token.
+
+    Copies the provided claims and adds an ``exp`` expiry, then signs the token
+    with the application secret using HS256.
+
+    Args:
+        data: Claims to embed (typically ``{"sub": <user email>}``).
+        expires_minutes: Lifetime of the token in minutes.
+
+    Returns:
+        The encoded JWT as a string.
+    """
     to_encode = data.copy()
     expire = datetime.utcnow() + timedelta(minutes=expires_minutes)
     to_encode.update({"exp": expire})
@@ -314,12 +128,19 @@ def create_access_token(data: dict, expires_minutes: int = ACCESS_TOKEN_EXPIRE_M
 
 
 def authenticate_user(db: Session, email: str, password: str):
-    # ✅ FIX 1: "is_deleted == False" does NOT match NULL in SQL.
-    # New users have is_deleted = NULL (not set), so they were NEVER found → "Invalid password"
-    # Fix: use "is_deleted != True" which correctly matches both False AND NULL
+    """Look up a user by email and verify their password.
+
+    Excludes soft-deleted accounts. The filter uses ``is_deleted != True`` so
+    that rows where ``is_deleted`` is NULL (never set) are still treated as
+    active, since SQL ``is_deleted == False`` would not match NULL.
+
+    Returns:
+        The matching User instance on success, or False if no active user
+        matches or the password is incorrect.
+    """
     user = db.query(models.User).filter(
         models.User.email == email,
-        models.User.is_deleted != True   # ← FIXED (was: is_deleted == False)
+        models.User.is_deleted != True
     ).first()
     if not user:
         return False
@@ -328,27 +149,20 @@ def authenticate_user(db: Session, email: str, password: str):
     return user
 
 
-# def get_current_user(db: Session = Depends(database.get_db), token: str = Depends(oauth2_scheme)):
-#     credentials_exception = HTTPException(
-#         status_code=status.HTTP_401_UNAUTHORIZED,
-#         detail="Could not validate credentials",
-#         headers={"WWW-Authenticate": "Bearer"},
-#     )
-#     try:
-#         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-#         email: str = payload.get("sub")
-#         if email is None:
-#             raise credentials_exception
-#     except JWTError:
-#         raise credentials_exception
-
-#     user = db.query(models.User).filter(models.User.email == email).first()
-#     if user is None:
-#         raise credentials_exception
-#     return user
-
-
 def get_current_user(db: Session = Depends(database.get_db), token: str = Depends(oauth2_scheme)):
+    """FastAPI dependency that resolves the authenticated user from a bearer token.
+
+    Decodes and validates the JWT, extracts the subject (email) claim, and
+    loads the corresponding user. Any decoding failure, missing subject, or
+    unknown user results in a 401 response.
+
+    Returns:
+        The authenticated User instance.
+
+    Raises:
+        HTTPException: 401 Unauthorized if the token is invalid, expired, or
+            does not correspond to an existing user.
+    """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -367,18 +181,26 @@ def get_current_user(db: Session = Depends(database.get_db), token: str = Depend
         raise credentials_exception
     return user
 
-# ✅ FIX 3: This endpoint accepts FORM DATA (what Swagger Authorize button sends).
-# It is registered at /auth/login because main.py does: include_router(auth_router, prefix="/auth")
+# Registered at /auth/login because main.py includes this router with prefix="/auth".
 @router.post("/login")
 def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(database.get_db)
 ):
+    """Authenticate credentials and issue a bearer access token.
+
+    Accepts standard OAuth2 form data so the Swagger "Authorize" button works:
+    the user's email is supplied in the ``username`` field and the password in
+    ``password``. Rejects unknown/incorrect credentials, soft-deleted accounts,
+    and accounts that have not completed OTP verification.
+
+    Returns:
+        A dict with ``access_token`` and ``token_type`` ("bearer").
+
+    Raises:
+        HTTPException: 401 for bad credentials or deleted accounts; 403 if the
+            account is not yet OTP-verified.
     """
-    Swagger Authorize button uses this endpoint (form-data format).
-    Enter your EMAIL in the 'username' field and your password in 'password'.
-    """
-    # Swagger sends email in the 'username' field
     user = authenticate_user(db, email=form_data.username, password=form_data.password)
 
     if not user:
@@ -387,14 +209,12 @@ def login(
             detail="Incorrect email or password"
         )
 
-    # Check: Account deleted?
     if hasattr(user, 'is_deleted') and user.is_deleted:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="This account has been deleted"
         )
 
-    # Check: OTP verified?
     if hasattr(user, 'is_active') and not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -403,4 +223,3 @@ def login(
 
     access_token = create_access_token(data={"sub": user.email})
     return {"access_token": access_token, "token_type": "bearer"}
-

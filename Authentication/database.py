@@ -1,3 +1,11 @@
+"""Database engine, session factory, and declarative base for ToneFit AI.
+
+Central data-access bootstrap for the modular monolith: it builds the SQLAlchemy
+engine from environment configuration, exposes the `SessionLocal` factory and
+the declarative `Base` that all ORM models inherit, and provides the `get_db`
+FastAPI dependency that yields a request-scoped session and closes it afterward.
+"""
+
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
@@ -21,13 +29,14 @@ if not DATABASE_URL:
 
 
 
-# Yahan par update karein:
+# Engine tuned for a managed/remote DB: liveness check before each checkout,
+# hourly connection recycling, and a generous connect timeout.
 engine = create_engine(
-    DATABASE_URL, 
+    DATABASE_URL,
     echo=False,
-    pool_pre_ping=True,          # Har query se pehle check karega ke connection zinda hai
-    pool_recycle=3600,           # Connection ko har 1 ghante baad recycle karega
-    connect_args={"connect_timeout": 60} # Database reply ke liye 60 seconds ka waqt dega
+    pool_pre_ping=True,           # validate the connection before each use
+    pool_recycle=3600,            # recycle connections every hour
+    connect_args={"connect_timeout": 60}  # seconds to wait for the DB to respond
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
