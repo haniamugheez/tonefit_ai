@@ -28,6 +28,7 @@ import Authentication.models as models
 from Product_Management.brand import generate_presigned_url
 from Skintone_analysis_recommendation.ml_skin_tone import predict_skin_tone
 from Skintone_analysis_recommendation.cnn_skin_tone import classify_skin_tone
+from Skintone_analysis_recommendation.recommendation_engine import rank_products
 
 router = APIRouter(prefix="/skintone", tags=["Skintone Analysis"])
 
@@ -272,6 +273,10 @@ async def get_clothing_recommendations(
     products = db.query(models.Product).filter(
         models.Product.main_category == category
     ).all()
+
+    # Order tone-flattering colours first based on the detected skin tone, so
+    # the recommendations are actually driven by skin tone (not just category).
+    products = rank_products(products, tone)
 
     # Resolve each product image to a short-lived S3 presigned URL.
     products_list = [

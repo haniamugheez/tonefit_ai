@@ -29,6 +29,7 @@ import Authentication.schemas as schemas
 from Authentication import crud
 from Authentication.auth import create_access_token, get_current_user, authenticate_user
 from Skintone_analysis_recommendation.skintone import router as skin_router
+from Skintone_analysis_recommendation.recommendation_engine import rank_products
 from Product_Management.product import router as products_router
 from Cart_Management.cart import router as cart_router
 from Payment_Management.payment import router as payment_router
@@ -330,6 +331,9 @@ async def get_dresses(
     products = db.query(models.Product).filter(
         models.Product.main_category == category
     ).all()
+
+    # Rank tone-flattering colours first so recommendations reflect skin tone.
+    products = rank_products(products, tone)
 
     # Generate a fresh presigned URL per product so private S3 objects remain
     # accessible to the client only for a limited time.

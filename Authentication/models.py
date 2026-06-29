@@ -79,6 +79,10 @@ class Product(Base):
     main_category = Column(String(100), nullable=True)
     brand_name = Column(String(100), nullable=True)
     price = Column(String(100), nullable=False, default="0")
+    # Detected dominant colour, populated by scripts/import_catalog.py and used
+    # by the recommendation engine to rank tone-flattering items first.
+    primary_color = Column(String(50), nullable=True)
+    color_hex = Column(String(10), nullable=True)
 
 
 
