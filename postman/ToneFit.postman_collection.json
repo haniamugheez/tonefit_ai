@@ -1,0 +1,638 @@
+{
+  "info": {
+    "name": "ToneFit AI API",
+    "_postman_id": "tonefit-ai-collection-0001",
+    "description": "Complete ToneFit AI backend collection: auth, profile, skin-tone analysis, recommendations, products, brands, cart, AR try-on, and payments.\n\nUsage:\n1. Set the `base_url` collection variable (default http://localhost:8000).\n2. Run 'Authentication > Login' once — it auto-saves the JWT into the `token` variable.\n3. All protected requests inherit Bearer {{token}} automatically.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/register", "host": ["{{base_url}}"], "path": ["register"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"first_name\": \"Saad\",\n  \"last_name\": \"Shafi\",\n  \"phone_number\": \"+923001234567\",\n  \"email\": \"saad@example.com\",\n  \"password\": \"secret123\",\n  \"confirm_password\": \"secret123\"\n}"
+            },
+            "description": "Public. Creates a user (inactive until OTP verified) and dispatches an OTP. Password 8-100 chars."
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"id\": 12,\n  \"first_name\": \"Saad\",\n  \"last_name\": \"Shafi\",\n  \"phone_number\": \"+923001234567\",\n  \"email\": \"saad@example.com\",\n  \"is_active\": false,\n  \"is_deleted\": false,\n  \"profile_image\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Verify OTP",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/verify-otp", "host": ["{{base_url}}"], "path": ["verify-otp"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"phone_number\": \"+923001234567\",\n  \"otp_code\": \"123456\"\n}"
+            },
+            "description": "Public. Activates the account. '123456' is the DEBUG master bypass (only works when DEBUG=true)."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"message\": \"OTP Verified Successfully. You can now login.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json && json.access_token) {",
+                  "  pm.collectionVariables.set('token', json.access_token);",
+                  "  console.log('Saved JWT to {{token}}');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/login", "host": ["{{base_url}}"], "path": ["login"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"email\": \"saad@example.com\",\n  \"password\": \"secret123\"\n}"
+            },
+            "description": "Public. Returns a JWT. The test script auto-saves access_token into the {{token}} variable used by all protected requests."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"access_token\": \"eyJhbGciOientl..\",\n  \"token_type\": \"bearer\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Swagger Login (form-data)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json && json.access_token) { pm.collectionVariables.set('token', json.access_token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/auth/swagger-login", "host": ["{{base_url}}"], "path": ["auth", "swagger-login"] },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "username", "value": "saad@example.com", "description": "email goes in the username field" },
+                { "key": "password", "value": "secret123" }
+              ]
+            },
+            "description": "Public. OAuth2 form-data login (the variant Swagger's Authorize button uses). Also auto-saves the token."
+          },
+          "response": []
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/forgot-password", "host": ["{{base_url}}"], "path": ["forgot-password"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"email\": \"saad@example.com\"\n}"
+            },
+            "description": "Public. Sends a reset OTP (test code '123456')."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"message\": \"OTP sent to your email (Use '123456' for testing)\"\n}" }
+          ]
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/reset-password", "host": ["{{base_url}}"], "path": ["reset-password"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"email\": \"saad@example.com\",\n  \"otp_code\": \"123456\",\n  \"new_password\": \"newsecret123\",\n  \"confirm_password\": \"newsecret123\"\n}"
+            },
+            "description": "Public. Resets password using the OTP."
+          },
+          "response": []
+        },
+        {
+          "name": "Resend OTP",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/resend-otp", "host": ["{{base_url}}"], "path": ["resend-otp"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"phone_number\": \"+923001234567\"\n}"
+            },
+            "description": "Public. 30-second cooldown."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"can_resend\": true,\n  \"seconds_until_resend\": 0,\n  \"message\": \"OTP sent successfully (Use '1234' for testing)\"\n}" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Profile",
+      "item": [
+        {
+          "name": "Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/profile", "host": ["{{base_url}}"], "path": ["profile"] },
+            "description": "Auth required. Returns the current user."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"id\": 12,\n  \"first_name\": \"Saad\",\n  \"last_name\": \"Shafi\",\n  \"phone_number\": \"+923001234567\",\n  \"email\": \"saad@example.com\",\n  \"is_active\": true,\n  \"is_deleted\": false,\n  \"profile_image\": \"/static/profile_pics/12_profile_ab12.jpg\"\n}" }
+          ]
+        },
+        {
+          "name": "Upload Profile Image",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/profile/upload-image", "host": ["{{base_url}}"], "path": ["profile", "upload-image"] },
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "file", "type": "file", "src": [], "description": "image file" }]
+            },
+            "description": "Auth required. Multipart upload."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"message\": \"Image uploaded successfully\",\n  \"path\": \"/static/profile_pics/12_profile_ab12.jpg\"\n}" }
+          ]
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/change-password", "host": ["{{base_url}}"], "path": ["change-password"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"new_password\": \"newsecret123\",\n  \"confirm_password\": \"newsecret123\"\n}"
+            },
+            "description": "Auth required."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Account",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/profile", "host": ["{{base_url}}"], "path": ["profile"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"password\": \"secret123\"\n}"
+            },
+            "description": "Auth required. Soft-delete; password confirmation."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Skin Tone",
+      "item": [
+        {
+          "name": "Analyze Skin Tone",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/skintone/analyze", "host": ["{{base_url}}"], "path": ["skintone", "analyze"] },
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "file", "type": "file", "src": [], "description": "face/selfie image" }]
+            },
+            "description": "Auth required. Classifies skin tone (CNN if available, else RF/heuristic) and stores the analysis."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"status\": \"success\",\n  \"user\": \"Saad\",\n  \"detected_tone\": \"Medium\",\n  \"hex\": \"#a2786e\",\n  \"message\": \"Skin tone analyze ho gaya! Ab category select karo.\",\n  \"next_step\": \"GET /skintone/categories\"\n}" }
+          ]
+        },
+        {
+          "name": "Get Categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/skintone/categories", "host": ["{{base_url}}"], "path": ["skintone", "categories"] },
+            "description": "Auth required."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"status\": \"success\",\n  \"categories\": [\"Party Wear\", \"Summer Wear\", \"Winter wear\", \"Shaddi wear\"]\n}" }
+          ]
+        },
+        {
+          "name": "Recommendations (skin tone + category)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/skintone/recommendations?category=Party Wear",
+              "host": ["{{base_url}}"],
+              "path": ["skintone", "recommendations"],
+              "query": [{ "key": "category", "value": "Party Wear", "description": "Party Wear | Summer Wear | Winter wear | Shaddi wear" }]
+            },
+            "description": "Auth required. Returns curated colour guidance + products (tone-flattering colours ranked first)."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"status\": \"success\",\n  \"user_profile\": { \"name\": \"Saad\", \"detected_tone\": \"Medium\", \"detected_hex\": \"#a2786e\" },\n  \"style_guide\": { \"suggested_colors\": [\"Mustard\", \"Teal\"], \"hex_codes\": [\"#FFDB58\"], \"expert_advice\": \"Earthy aur warm tones...\" },\n  \"selected_category\": \"Party Wear\",\n  \"total_products\": 2,\n  \"recommended_outfits\": [\n    { \"id\": 1, \"name\": \"Gown\", \"price\": \"24,990\", \"brand_name\": \"Sapphire\", \"main_category\": \"Party Wear\", \"image_url\": \"https://...signed\" }\n  ]\n}" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "All Products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/products/all-products", "host": ["{{base_url}}"], "path": ["products", "all-products"] },
+            "description": "Auth required. Up to 50 products with presigned image URLs."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "[\n  { \"id\": 1, \"name\": \"Gown\", \"image_url\": \"https://...signed\", \"sub_category\": \"Party Gown/Saree\", \"main_category\": \"Party Wear\", \"brand_name\": \"Sapphire\", \"price\": \"24,990\" }\n]" }
+          ]
+        },
+        {
+          "name": "Product Sizes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/products/1/sizes",
+              "host": ["{{base_url}}"],
+              "path": ["products", "1", "sizes"]
+            },
+            "description": "Auth required. Path param: product_id."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"product_id\": 1,\n  \"product_name\": \"Gown\",\n  \"base_price\": \"24,990\",\n  \"available_sizes\": [\"S\", \"M\", \"L\", \"XL\"]\n}" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Brands",
+      "item": [
+        {
+          "name": "List Brands",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/brands/", "host": ["{{base_url}}"], "path": ["brands", ""] },
+            "description": "Auth required. Top 4 brands with presigned cover images + favorite flag."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "[\n  { \"id\": 4823, \"name\": \"Sapphire\", \"description\": \"Trending collection from Sapphire\", \"image_url\": \"https://...signed\", \"is_favorite\": false }\n]" }
+          ]
+        },
+        {
+          "name": "Favorite Brands",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/brands/favorites", "host": ["{{base_url}}"], "path": ["brands", "favorites"] },
+            "description": "Auth required."
+          },
+          "response": []
+        },
+        {
+          "name": "Products by Brand",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/brands/Sapphire/products",
+              "host": ["{{base_url}}"],
+              "path": ["brands", "Sapphire", "products"]
+            },
+            "description": "Auth required. Path param: brand_name. 404 if none."
+          },
+          "response": []
+        },
+        {
+          "name": "Toggle Favorite Brand",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/brands/Sapphire/toggle-favorite",
+              "host": ["{{base_url}}"],
+              "path": ["brands", "Sapphire", "toggle-favorite"]
+            },
+            "description": "Auth required. Path param: brand_name."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"message\": \"Added Sapphire to favorites\",\n  \"is_favorite\": true\n}" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cart",
+      "item": [
+        {
+          "name": "Add to Cart",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/cart/add", "host": ["{{base_url}}"], "path": ["cart", "add"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"product_id\": 1,\n  \"size\": \"M\",\n  \"quantity\": 1\n}"
+            },
+            "description": "Auth required."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"status\": \"Success\",\n  \"message\": \"Item added to cart successfully!\"\n}" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Try-On (AR)",
+      "item": [
+        {
+          "name": "Capture Try-On",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/tryon/capture?product_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["tryon", "capture"],
+              "query": [{ "key": "product_id", "value": "1" }]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "image_file", "type": "file", "src": [], "description": "user body photo" }]
+            },
+            "description": "Auth required. Query param product_id + multipart image_file. Renders garment overlay, stores result."
+          },
+          "response": [
+            { "name": "200 success", "status": "OK", "code": 200, "header": [], "body": "{\n  \"status\": \"success\",\n  \"error_type\": null,\n  \"message\": \"AR try-on saved!\",\n  \"data\": { \"id\": 7, \"user_id\": 12, \"product_id\": 1, \"tryon_image_url\": \"/tryon/result/7\" }\n}" },
+            { "name": "200 failed (no human)", "status": "OK", "code": 200, "header": [], "body": "{\n  \"status\": \"failed\",\n  \"error_type\": \"no_human_detected\",\n  \"message\": \"No human detected!\",\n  \"data\": null\n}" }
+          ]
+        },
+        {
+          "name": "Get Try-On Result (image)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/tryon/result/7", "host": ["{{base_url}}"], "path": ["tryon", "result", "7"] },
+            "description": "Auth required. Path param tryon_id. Returns image/jpeg (binary)."
+          },
+          "response": []
+        },
+        {
+          "name": "Try-On History",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/tryon/history", "host": ["{{base_url}}"], "path": ["tryon", "history"] },
+            "description": "Auth required."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"status\": \"success\",\n  \"data\": [ { \"id\": 7, \"product_id\": 1, \"tryon_image_url\": \"/tryon/result/7\" } ]\n}" }
+          ]
+        },
+        {
+          "name": "Try-On AR Asset (cutout + anchors)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/tryon/asset/1", "host": ["{{base_url}}"], "path": ["tryon", "asset", "1"] },
+            "description": "Auth required. Path param product_id. Returns the garment cutout PNG URL + warp anchors for the mobile AR engine."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"status\": \"success\",\n  \"product_id\": 1,\n  \"name\": \"Gown\",\n  \"cutout_url\": \"https://...signed.png\",\n  \"anchors\": { \"shoulder_width_scale\": 1.35, \"hip_width_scale\": 1.25, \"length_scale\": 0.45, \"collar_lift\": 0.08 }\n}" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Payment & Checkout",
+      "item": [
+        {
+          "name": "Checkout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/payment/checkout", "host": ["{{base_url}}"], "path": ["payment", "checkout"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"delivery_address\": \"House 1, Street 2, Lahore\",\n  \"payment_method\": \"COD\",\n  \"card_number\": null,\n  \"expiry_date\": null,\n  \"cvv\": null\n}"
+            },
+            "description": "Auth required. Card fields required only when payment_method = 'Debit/Credit Card'. Turns the cart into an order."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"status\": \"Order Placed Successfully\",\n  \"order_id\": 5,\n  \"total_amount\": 24990.0,\n  \"message\": \"Your order via COD has been confirmed!\",\n  \"delivery_to\": \"House 1, Street 2, Lahore\"\n}" }
+          ]
+        },
+        {
+          "name": "Notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/payment/notifications", "host": ["{{base_url}}"], "path": ["payment", "notifications"] },
+            "description": "Auth required."
+          },
+          "response": []
+        },
+        {
+          "name": "Mark All Notifications Read",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": { "raw": "{{base_url}}/payment/notifications/read-all", "host": ["{{base_url}}"], "path": ["payment", "notifications", "read-all"] },
+            "description": "Auth required."
+          },
+          "response": []
+        },
+        {
+          "name": "Add Address",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/payment/address", "host": ["{{base_url}}"], "path": ["payment", "address"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"full_name\": \"Saad Shafi\",\n  \"phone_number\": \"+923001234567\",\n  \"province\": \"Punjab\",\n  \"city\": \"Lahore\",\n  \"area_code\": \"54000\",\n  \"complete_address\": \"House 1, Street 2\",\n  \"label\": \"Home\"\n}"
+            },
+            "description": "Auth required."
+          },
+          "response": []
+        },
+        {
+          "name": "List Addresses",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/payment/addresses", "host": ["{{base_url}}"], "path": ["payment", "addresses"] },
+            "description": "Auth required."
+          },
+          "response": []
+        },
+        {
+          "name": "My Orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/payment/my-orders?status=Pending",
+              "host": ["{{base_url}}"],
+              "path": ["payment", "my-orders"],
+              "query": [{ "key": "status", "value": "Pending" }]
+            },
+            "description": "Auth required. Query param status."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Order Status",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/payment/5/status?new_status=Shipped",
+              "host": ["{{base_url}}"],
+              "path": ["payment", "5", "status"],
+              "query": [{ "key": "new_status", "value": "Shipped" }]
+            },
+            "description": "Auth required. Path param order_id + query new_status."
+          },
+          "response": []
+        },
+        {
+          "name": "Submit Review",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/payment/submit-review", "host": ["{{base_url}}"], "path": ["payment", "submit-review"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"brand_name\": \"Sapphire\",\n  \"rating\": 5,\n  \"comment\": \"Great quality\"\n}"
+            },
+            "description": "Auth required."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Payment Intent (Stripe)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/payment/create-intent", "host": ["{{base_url}}"], "path": ["payment", "create-intent"] },
+            "description": "Auth required. Returns a Stripe client_secret for the current cart total."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"client_secret\": \"pi_3Nabc_secret_xyz\"\n}" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "General",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/", "host": ["{{base_url}}"], "path": [""] },
+            "description": "Public welcome/health check."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"message\": \"Welcome to ToneFit AI API\",\n  \"status\": \"Active\"\n}" }
+          ]
+        },
+        {
+          "name": "Recommendations (main, by category)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/recommendations?category=Party Wear",
+              "host": ["{{base_url}}"],
+              "path": ["recommendations"],
+              "query": [{ "key": "category", "value": "Party Wear" }]
+            },
+            "description": "Auth required. Requires a prior skin-tone analysis. Tone-ranked products."
+          },
+          "response": [
+            { "name": "200 OK", "status": "OK", "code": 200, "header": [], "body": "{\n  \"user\": \"Saad Shafi\",\n  \"detected_tone\": \"Medium\",\n  \"selected_category\": \"Party Wear\",\n  \"recommendations\": [ { \"id\": 1, \"name\": \"Gown\", \"price\": \"24,990\", \"brand_name\": \"Sapphire\", \"main_category\": \"Party Wear\", \"image_url\": \"https://...signed\" } ]\n}" }
+          ]
+        }
+      ]
+    }
+  ]
+}
