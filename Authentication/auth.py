@@ -227,6 +227,7 @@
 #     access_token = create_access_token(data={"sub": user.email})
 #     return {"access_token": access_token, "token_type": "bearer"}
 
+import os
 import hashlib
 from datetime import datetime, timedelta
 from jose import jwt, JWTError
@@ -239,7 +240,12 @@ import Authentication.models as models
 import bcrypt
 
 
-SECRET_KEY = "change_this_to_a_random_secret_in_prod"
+SECRET_KEY = os.getenv("JWT_SECRET")
+if not SECRET_KEY:
+    raise RuntimeError(
+        "JWT_SECRET environment variable is not set. "
+        "Set it to a strong random secret before starting the application."
+    )
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 90
 
@@ -349,15 +355,11 @@ def get_current_user(db: Session = Depends(database.get_db), token: str = Depend
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        # Debugging: Print token to console
-        print(f"DEBUG: Received Token: {token}") 
-        
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         email: str = payload.get("sub")
         if email is None:
             raise credentials_exception
-    except JWTError as e:
-        print(f"DEBUG: JWT Error: {e}") # Yeh console mein dikhayega ke galti kahan hai
+    except JWTError:
         raise credentials_exception
 
     user = db.query(models.User).filter(models.User.email == email).first()

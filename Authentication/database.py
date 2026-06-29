@@ -2,13 +2,22 @@ from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 import os
+from urllib.parse import quote_plus
 
-# Line 6: Yahan RDS ka endpoint daalein (copy-paste karke)
-DB_HOST = os.getenv("DB_HOST", "tonefitairds.c7qw2gcygsnz.eu-north-1.rds.amazonaws.com")
-
-# Line 9: Yahan username bhi update karein (agar 'root' nahi hai to)
-# Aksar RDS ka default username 'admin' hota hai, 'root' nahi.
-DATABASE_URL = f"mysql+pymysql://mysqladmin:{'123$hania'}@{DB_HOST}:3306/AWS_ToneFit_Db"
+# Connection string is built entirely from environment variables — no
+# credentials are hardcoded. A full DATABASE_URL takes precedence; otherwise it
+# is assembled from individual DB_* components.
+DATABASE_URL = os.getenv("DATABASE_URL")
+if not DATABASE_URL:
+    DB_USER = os.getenv("DB_USER")
+    DB_PASSWORD = os.getenv("DB_PASSWORD")
+    DB_HOST = os.getenv("DB_HOST")
+    DB_PORT = os.getenv("DB_PORT", "3306")
+    DB_NAME = os.getenv("DB_NAME")
+    DATABASE_URL = (
+        f"mysql+pymysql://{DB_USER}:{quote_plus(DB_PASSWORD or '')}"
+        f"@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+    )
 
 
 
