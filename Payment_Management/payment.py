@@ -336,7 +336,8 @@ async def get_my_orders(
 async def update_order_status(
     order_id: int,
     new_status: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
 ):
     order = db.query(models.Order).filter(
         models.Order.id == order_id

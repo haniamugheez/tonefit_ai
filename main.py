@@ -45,9 +45,20 @@ app = FastAPI(
     redoc_url=None
 )  
 
+# Allowed origins come from ALLOWED_ORIGINS (comma-separated). Never use "*"
+# together with credentials. Defaults to common localhost dev origins.
+ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.getenv(
+        "ALLOWED_ORIGINS",
+        "http://localhost,http://localhost:3000,http://127.0.0.1",
+    ).split(",")
+    if o.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Yeh browser ko har jagah se request allow karega
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],  # GET, POST, DELETE, PUT sab allow karega
     allow_headers=["*"],  # Auth headers (Bearer Tokens) ko allow karega
@@ -107,16 +118,13 @@ def verify_otp(payload: schemas.VerifyOTP, db: Session = Depends(get_db)):
     if not user:
         raise HTTPException(status_code=400, detail="User not found with this phone number")
         
-    # MASTER BYPASS: Agar input OTP '123456' hai
-    if payload.otp_code == "123456":
+    if os.getenv("DEBUG") == "true" and payload.otp_code == "123456":
         user.is_active = True
         db.commit()
         db.refresh(user)
         return {"message": "OTP Verified Successfully via Master Bypass. You can now login."}
-        
-    # 🔍 REAL OTP LOGIC (Bypass ke baahir agar check lagana ho):
-    # Ensure karein ke real OTP match hone par bhi nichli lines execute hon:
-    if payload.otp_code == user.current_otp: # (ya jo bhi aapka variable hai)
+
+    if payload.otp_code == user.otp_code:
         user.is_active = True
         db.commit()
         db.refresh(user)

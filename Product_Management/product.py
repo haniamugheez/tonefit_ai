@@ -40,7 +40,8 @@ async def get_all_products(
 @router.get("/{product_id}/sizes")
 async def get_product_sizes(
     product_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
 ):
     product = db.query(models.Product).filter(
         models.Product.id == product_id

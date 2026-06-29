@@ -702,8 +702,9 @@ async def get_favorite_brands(
 # 3. GET PRODUCTS BY BRAND
 @router.get("/{brand_name}/products")
 async def get_products_by_brand(
-    brand_name: str, 
-    db: Session = Depends(get_db)
+    brand_name: str,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
 ):
     query = text("SELECT * FROM products WHERE brand_name = :b_name")
     products = db.execute(query, {"b_name": brand_name}).fetchall()
